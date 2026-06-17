@@ -1,0 +1,35 @@
+/* AnomalyMap.css */
+.custom-leaflet-icon {
+  background: transparent;
+  border: none;
+}
+
+.radar-pulse {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+}
+
+.radar-pulse::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background-color: inherit;
+  border-radius: 50%;
+  z-index: -1;
+  animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.8); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.7); }
+  70% { transform: scale(2); box-shadow: 0 0 0 15px rgba(255, 0, 0, 0); }
+  100% { transform: scale(0.8); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
+}
+
+.high-priority-pulse::before {
+  animation: pulse-ring 1s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; /* Faster pulse for High priority */
+}
