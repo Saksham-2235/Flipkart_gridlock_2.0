@@ -1,6 +1,15 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy.orm import Session 
+
+# Import our new database files
+import models
+from database import engine, get_db
+from ai_engine import get_tactical_recommendation
+
+# Autocreate the database tables based on our models.py
+models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
@@ -31,9 +40,9 @@ RADIUS_MAP = {
     "construction": 700,
 }
 
-# 4. The Main API Endpoint
+# 4. The Main API Endpoint (Now with Database Injection)
 @app.post("/api/predict-anomaly")
-async def predict_anomaly(payload: EventPayload):
+async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
     
     # Calculate radius based on the lookup table
     # Default to 600 if the event_cause is somehow not in the dictionary
@@ -45,13 +54,44 @@ async def predict_anomaly(payload: EventPayload):
     
     # Scale radius by severity
     final_radius = int(base_radius * (1 + mock_severity_score))
+    # mock_ai_recommendation = "Deploy 1 water pump and 4 traffic wardens to divert incoming traffic from Mysore Road. Establish barricades at Jnana Bharathi junction."
+
+    # ---------------------------------------------------------
+    # NEW: Fetch live AI recommendation from Gemini
+    # ---------------------------------------------------------
+    live_ai_recommendation = get_tactical_recommendation(
+        event_cause=payload.event_cause,
+        priority=payload.priority,
+        severity=mock_severity_score,
+        radius=final_radius
+    )
+
+    # ---------------------------------------------------------
+    # Save the event to the PostgreSQL Database
+    # ---------------------------------------------------------
+    db_event = models.TrafficEvent(
+        event_cause=payload.event_cause,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        start_time=payload.start_time,
+        priority=payload.priority,
+        severity_score=mock_severity_score,
+        estimated_duration_minutes=mock_duration_minutes,
+        impact_radius_meters=final_radius,
+        ai_recommendation=live_ai_recommendation
+    )
+    
+    db.add(db_event)      # Stage the save
+    db.commit()           # Execute the save
+    db.refresh(db_event)  # Reload to get the generated ID
+    # ---------------------------------------------------------
 
     # The Absolute Law Response Schema
     return {
         "severity_score": mock_severity_score,
         "estimated_duration_minutes": mock_duration_minutes,
         "impact_radius_meters": final_radius,
-        "ai_recommendation": "Deploy 1 water pump and 4 traffic wardens to divert incoming traffic from Mysore Road. Establish barricades at Jnana Bharathi junction.",
+        "ai_recommendation": live_ai_recommendation,
         "status": "success"
     }
 
