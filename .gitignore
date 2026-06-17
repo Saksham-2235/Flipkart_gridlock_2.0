@@ -1,0 +1,14 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Database
+postgres_data/
+
+# Environment Variables
+.env
+
+# Node/Next.js (For Teammate 3 later)
+node_modules/
+.next/
