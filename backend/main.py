@@ -3,11 +3,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session 
 
-# Import our new database files
+# Import our database, AI engine, and ML files
 import models
 from database import engine, get_db
 from ai_engine import get_tactical_recommendation
-
+from inference import predict_severity
 # Autocreate the database tables based on our models.py
 models.Base.metadata.create_all(bind=engine)
 
@@ -48,21 +48,35 @@ async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
     # Default to 600 if the event_cause is somehow not in the dictionary
     base_radius = RADIUS_MAP.get(payload.event_cause, 600)
     
-    # TODO ON DAY 3: Swap these hardcoded values with Teammate 1's model.predict()
-    mock_severity_score = 0.88
-    mock_duration_minutes = 270
+    # # TODO ON DAY 3: Swap these hardcoded values with Teammate 1's model.predict()
+    # mock_severity_score = 0.88
+    # mock_duration_minutes = 270
+
+    # ---------------------------------------------------------
+    # Live Machine Learning Inference
+    # ---------------------------------------------------------
+    prediction = predict_severity(
+        event_cause=payload.event_cause,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        start_time=payload.start_time,
+        priority=payload.priority
+    )
+    
+    live_severity_score = prediction["severity_score"]
+    live_duration_minutes = prediction["estimated_duration_minutes"]
     
     # Scale radius by severity
-    final_radius = int(base_radius * (1 + mock_severity_score))
+    final_radius = int(base_radius * (1 + live_severity_score))
     # mock_ai_recommendation = "Deploy 1 water pump and 4 traffic wardens to divert incoming traffic from Mysore Road. Establish barricades at Jnana Bharathi junction."
 
     # ---------------------------------------------------------
-    # NEW: Fetch live AI recommendation from Gemini
+    # Fetch live AI recommendation from Gemini
     # ---------------------------------------------------------
     live_ai_recommendation = get_tactical_recommendation(
         event_cause=payload.event_cause,
         priority=payload.priority,
-        severity=mock_severity_score,
+        severity=live_severity_score,
         radius=final_radius
     )
 
@@ -75,8 +89,8 @@ async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
         longitude=payload.longitude,
         start_time=payload.start_time,
         priority=payload.priority,
-        severity_score=mock_severity_score,
-        estimated_duration_minutes=mock_duration_minutes,
+        severity_score=live_severity_score,
+        estimated_duration_minutes=live_duration_minutes,
         impact_radius_meters=final_radius,
         ai_recommendation=live_ai_recommendation
     )
@@ -88,8 +102,8 @@ async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
 
     # The Absolute Law Response Schema
     return {
-        "severity_score": mock_severity_score,
-        "estimated_duration_minutes": mock_duration_minutes,
+        "severity_score": live_severity_score,
+        "estimated_duration_minutes": live_duration_minutes,
         "impact_radius_meters": final_radius,
         "ai_recommendation": live_ai_recommendation,
         "status": "success"

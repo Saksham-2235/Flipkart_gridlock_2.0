@@ -3,6 +3,13 @@ import os
 import pickle
 import numpy as np
 import pandas as pd
+import warnings
+
+# --- Suppress harmless Scikit-Learn warnings for a clean terminal ---
+from sklearn.exceptions import InconsistentVersionWarning
+warnings.filterwarnings("ignore", category=InconsistentVersionWarning)
+warnings.filterwarnings("ignore", message="X does not have valid feature names")
+# -------------------------------------------------------------------------
 
 def predict_severity(
     event_cause: str,
@@ -62,10 +69,16 @@ def predict_severity(
     }
     X_input = pd.DataFrame(feature_dict)
 
-    # Force categorical types so XGBoost matches your training state
-    X_input['cause_encoded'] = pd.Categorical(X_input['cause_encoded'], categories=range(len(le_cause.classes_)))
-    X_input['priority_encoded'] = pd.Categorical(X_input['priority_encoded'], categories=range(len(le_priority.classes_)))
-    X_input['traffic_zone'] = pd.Categorical(X_input['traffic_zone'], categories=range(kmeans.n_clusters))
+    # # Force categorical types so XGBoost matches your training state
+    # X_input['cause_encoded'] = pd.Categorical(X_input['cause_encoded'], categories=range(len(le_cause.classes_)))
+    # X_input['priority_encoded'] = pd.Categorical(X_input['priority_encoded'], categories=range(len(le_priority.classes_)))
+    # X_input['traffic_zone'] = pd.Categorical(X_input['traffic_zone'], categories=range(kmeans.n_clusters))
+
+    # Force categorical types so XGBoost matches your training state EXACTLY
+    # Extract the exact 64-bit array from the LabelEncoders, and force 32-bit for KMeans
+    X_input['cause_encoded'] = pd.Categorical(X_input['cause_encoded'], categories=le_cause.transform(le_cause.classes_))
+    X_input['priority_encoded'] = pd.Categorical(X_input['priority_encoded'], categories=le_priority.transform(le_priority.classes_))
+    X_input['traffic_zone'] = pd.Categorical(X_input['traffic_zone'], categories=np.arange(kmeans.n_clusters, dtype=np.int32))
 
     # 6. Run Model Inference
     pred_hours = float(xgb_regressor.predict(X_input)[0])
