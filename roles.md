@@ -67,3 +67,13 @@ If you need something from another lane, open a message in the group chat — do
 ## The API Contract Is Frozen
 
 The request and response schema in `README.md` is locked for the duration of the sprint. Do not rename fields, change data types, or add new keys without a full team sync. The entire parallel build strategy depends on this contract not moving.
+
+--- 
+
+## Day 3 Merge Checklist (Teammate 2)
+
+Before plugging in `inference.py`, run this inside your WSL environment:
+```bash
+pip install -r backend/ml_requirements.txt
+```
+This syncs Teammate 1's exact `xgboost`, `scikit-learn`, and `pandas` versions into the FastAPI environment. Skip this and the Docker container crashes on `pickle.load()`.
