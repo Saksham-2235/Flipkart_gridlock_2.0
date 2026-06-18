@@ -1,5 +1,7 @@
 'use client';
 import { AlertTriangle, ShieldAlert, Timer, Sliders, MapPin } from 'lucide-react';
+import dynamic from 'next/dynamic';
+const AnomalyMap = dynamic(() => import('./AnomalyMap'), { ssr: false });
 
 export default function MissionControl({
   eventCause, setEventCause,
@@ -19,7 +21,9 @@ export default function MissionControl({
           <div className="flex flex-col">
             <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Severity Assessment</span>
             <span className={`text-3xl font-black mt-1 ${priority === 'High' ? 'text-red-500' : 'text-emerald-500'}`}>
-              {dashboardData?.severity_score ? `${(dashboardData.severity_score * 100).toFixed(0)}%` : '--'}
+              {(dashboardData?.severity_score !== undefined && dashboardData?.severity_score !== null) 
+                ? `${(dashboardData.severity_score * 100).toFixed(0)}%` 
+                : '--'}
             </span>
             <span className="text-gray-500 text-[10px] mt-0.5 font-medium">Model Confidence Engine Log</span>
           </div>
@@ -155,7 +159,7 @@ export default function MissionControl({
         {/* RIGHT COLUMNS: GEOSPATIAL MAP CANVAS CONTAINER & DEPLOYMENT FEED */}
         <section className="lg:col-span-2 flex flex-col gap-6 relative w-full">
           
-          {/* LANDMINE 4 FIX: Transparent Glassmorphism Overlay Loading Curtain */}
+          {/* Transparent Glassmorphism Overlay Loading Curtain */}
           {isLoading && (
             <div className="absolute inset-0 bg-gray-950/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-3 rounded-xl border border-red-500/20">
               <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
@@ -163,13 +167,13 @@ export default function MissionControl({
             </div>
           )}
 
-          {/* Map Layout Area Shell box */}
-          <div className="bg-gray-900 border border-gray-800/80 h-72 rounded-xl flex flex-col items-center justify-center text-gray-500 text-xs font-bold tracking-wider relative group overflow-hidden">
-            <div className="absolute top-3 left-3 bg-gray-950/80 border border-gray-800 text-[9px] font-black tracking-widest uppercase px-2 py-1 rounded text-red-500">
-              Live Map Sub-Canvas
-            </div>
-            <span>Map Engine Placeholder</span>
-            <span className="text-[10px] text-gray-600 font-medium mt-1">Reserved for Teammate 4 Mapbox Deployment Layer</span>
+          {/* Live Map Layer Integration */}
+          <div className="bg-gray-900 border border-gray-800 rounded-xl h-72 overflow-hidden relative">
+            <AnomalyMap 
+              latitude={parseFloat(latitude)} 
+              longitude={longitude} 
+              radius={dashboardData?.impact_radius_meters || 0} 
+            />
           </div>
 
           {/* Gemini Deployment Recommendation Display Card Panel */}

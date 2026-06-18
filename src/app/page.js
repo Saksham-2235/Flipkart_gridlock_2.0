@@ -30,33 +30,35 @@ export default function Home() {
     setIsLoading(true);
     setError(null);
 
+    // 1. Construct the payload matching your backend's expected JSON format
+    const payload = {
+      event_cause: eventCause,
+      latitude: parseFloat(latitude),
+      longitude: parseFloat(longitude),
+      start_time: new Date(startTime).toISOString(), 
+      priority: priority,
+    };
+
     try {
-      // Simulate network processing delays
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      const RADIUS_LOOKUP = {
-        "vehicle_breakdown_High": 1800, "vehicle_breakdown_Low": 900,
-        "water_logging_High": 1654,     "water_logging_Low": 800,
-        "pot_holes_High": 600,          "pot_holes_Low": 300,
-        "accident_High": 2000,          "accident_Low": 1000,
-      };
-
-      const lookupKey = `${eventCause}_${priority}`;
-      const computedRadius = RADIUS_LOOKUP[lookupKey] || 500;
-
-      setDashboardData({
-        severity_score: priority === "High" ? 0.88 : 0.34,
-        estimated_duration_minutes: eventCause === "water_logging" ? 270 : 115,
-        impact_radius_meters: computedRadius,
-        ai_recommendation: priority === "High" 
-          ? `CRITICAL ALERT: Deploy 1 high-capacity utility pump and 4 traffic wardens to divert vehicles away from coordinates [${latitude}, ${longitude}]. Establish immediate barricades at adjacent junctions.`
-          : `MONITORING: Minor hazard detected. Deploy 1 sweeping unit to monitor clearance over the next hour. No immediate diversions required.`,
-        status: "success"
+      // 2. Fire the network request to the port exposed by their Docker container
+      const response = await fetch('http://localhost:8000/api/predict-anomaly', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       });
+
+      if (!response.ok) {
+        throw new Error(`Backend server responded with status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      // 3. Populate your metrics summary cards and map parameters with actual model telemetry!
+      setDashboardData(data);
     } catch (err) {
-      setError("Mock Pipeline Processing Failure: " + err.message);
+      setError("Pipeline Connection Error: " + err.message);
     } finally {
-      setIsLoading(false);
+      setIsLoading(false); 
     }
   };
 
