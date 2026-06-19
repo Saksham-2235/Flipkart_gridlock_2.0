@@ -1,4 +1,5 @@
 import os
+import time 
 import traceback
 from google import genai
 from dotenv import load_dotenv
@@ -19,7 +20,7 @@ except Exception as init_err:
     print(f"Failed to initialize GenAI Client Wrapper: {init_err}")
 
 
-def get_tactical_recommendation(event_cause: str, priority: str, severity: float, radius: int) -> str:
+def get_tactical_recommendation(event_cause: str, priority: str, severity: float, radius: int, start_time: str) -> str:
     """Sends incident data to Gemini and returns a tactical deployment strategy."""
     
     if not client:
@@ -28,36 +29,56 @@ def get_tactical_recommendation(event_cause: str, priority: str, severity: float
     # Clean string fields to prevent unexpected payload structural breakages
     prompt = f"""
     You are ATLAS, an AI tactical advisor for the Bengaluru Traffic Police.
-    A traffic anomaly has just been logged into the system.
+    A traffic anomaly (either a live crisis or a scheduled future event) has been logged into the system.
     
     Incident Details:
-    - Cause: {str(event_cause)}
+    - Cause / Event Type: {str(event_cause)}
     - Priority: {str(priority)}
+    - Start Time: {str(start_time)}
     - Severity Score: {float(severity)} / 1.0
     - Impact Radius: {int(radius)} meters
+
+    If the Start Time is in the future, provide a PRE-DEPLOYMENT strategy (e.g., "Schedule barricades and traffic wardens 30 minutes prior to event start").
+    If the Start Time is now/past, provide an IMMEDIATE DISPATCH strategy.
     
     Provide a concise, operational deployment strategy (maximum 2 sentences). 
-    Suggest specific resource allocations (e.g., tow trucks, water pumps, traffic wardens, barricades) based on the cause.
     Do not use markdown, bullet points, or pleasantries. Output ONLY the raw tactical command.
     """
     
-    try:
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
+    # try:
+    #     response = client.models.generate_content(
+    #         model='gemini-2.5-flash',
+    #         contents=prompt
+    #     )
         
-        if not response or not response.text:
-            raise ValueError("Empty or null response payload returned from the Google generation channel.")
+    #     if not response or not response.text:
+    #         raise ValueError("Empty or null response payload returned from the Google generation channel.")
             
-        return response.text.strip()
+    #     return response.text.strip()
 
-    except Exception as e:
-        # This will print the raw, unedited crash log to your Docker terminal if it fails again
-        print("\n--- 🚨 GEMINI API PIPELINE CRASH TRACEBACK 🚨 ---")
-        traceback.print_exc()
-        print("---------------------------------------------------\n")
-        return "AI Communication failure. Dispatch rapid response team to assess visually."
+    # except Exception as e:
+    #     # This will print the raw, unedited crash log to your Docker terminal if it fails again
+    #     print("\n--- 🚨 GEMINI API PIPELINE CRASH TRACEBACK 🚨 ---")
+    #     traceback.print_exc()
+    #     print("---------------------------------------------------\n")
+    #     return "AI Communication failure. Dispatch rapid response team to assess visually."
+
+    # 3-Attempt Resilience Loop to beat Errno 104
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=prompt
+            )
+            if response and response.text:
+                return response.text.strip()
+                
+        except Exception as e:
+            print(f"Network glitch on attempt {attempt + 1}. Retrying in 1 second...")
+            time.sleep(1)
+            
+    print("\n--- 🚨 GEMINI API PIPELINE CRASHED AFTER 3 RETRIES 🚨 ---")
+    return "AI Communication failure. Dispatch rapid response team to assess visually."
     
 # =================================================================
 # ATLAS COPILOT: DUAL-CLIENT ARCHITECTURE
@@ -94,20 +115,37 @@ def get_copilot_response(user_message: str, context: str = "") -> str:
     Operator Query: {user_message}
     """
     
-    try:
-        # Using 2.5-flash here for raw speed (if it's show stopping, we can switch to 2.5 or 1.5 which are more robust but slightly slower)
-        response = copilot_client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
+    # try:
+    #     # Using 2.5-flash here for raw speed (if it's show stopping, we can switch to 2.5 or 1.5 which are more robust but slightly slower)
+    #     response = copilot_client.models.generate_content(
+    #         model='gemini-1.5-flash',
+    #         contents=prompt
+    #     )
         
-        # if not response or not response.text:
-        #     raise ValueError("Empty response payload.")
+    #     # if not response or not response.text:
+    #     #     raise ValueError("Empty response payload.")
             
-        return response.text.strip()
+    #     return response.text.strip()
 
-    except Exception as e:
-        print("\n--- 🚨 COPILOT API CRASH 🚨 ---")
-        # traceback.print_exc()
-        # print("-----------------------------------\n")
-        return "COMMUNICATION FAILURE: ATLAS neural link degraded. Please try again."
+    # except Exception as e:
+    #     print("\n--- 🚨 COPILOT API CRASH 🚨 ---")
+    #     # traceback.print_exc()
+    #     # print("-----------------------------------\n")
+    #     return "COMMUNICATION FAILURE: ATLAS neural link degraded. Please try again."
+
+    # 3-Attempt Resilience Loop to beat Errno 104
+    for attempt in range(3):
+        try:
+            response = copilot_client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=prompt
+            )
+            if response and response.text:
+                return response.text.strip()
+                
+        except Exception as e:
+            print(f"Copilot network glitch on attempt {attempt + 1}. Retrying in 1.5 seconds...")
+            time.sleep(1.5)
+            
+    print("\n--- 🚨 COPILOT API CRASHED AFTER 3 RETRIES 🚨 ---")
+    return "COMMUNICATION FAILURE: ATLAS neural link degraded. Please try again."

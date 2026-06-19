@@ -1,8 +1,8 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
-import { Bot, Send, ShieldAlert, CornerDownLeft, Sparkles, Target } from 'lucide-react';
+import { Bot, Send, ShieldAlert, CornerDownLeft, Sparkles, Target, CheckCircle } from 'lucide-react';
 
-export default function TacticalCopilot({ incidentHistory = [], messages, setMessages }) {
+export default function TacticalCopilot({ incidentHistory = [], messages, setMessages, executedDirectives, setExecutedDirectives }) {
   // const [messages, setMessages] = useState([
   //   {
   //     id: 1,
@@ -14,6 +14,10 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
   const [isTyping, setIsTyping] = useState(false);
   // Track which incident the officer has selected as context (defaults to 0, the newest)
   const [selectedContextIndex, setSelectedContextIndex] = useState(0);
+  
+  const handleExecute = (messageId) => {
+    setExecutedDirectives(prev => new Set(prev).add(messageId));
+  };
 
   const chatEndRef = useRef(null);
 
@@ -45,7 +49,7 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
   
     try {
       // 2. Ping the FastAPI backend (Using 127.0.0.1 to protect your Wi-Fi!)
-      const response = await fetch('http://127.0.0.1:8000/api/chat', {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -137,11 +141,29 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
                 <Bot size={12} />
               </div>
             )}
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 w-full">
               <span className="text-[9px] font-black tracking-wider text-gray-500 uppercase">
                 {msg.role === 'user' ? 'Operator Terminal' : 'ATLAS AI Node'}
               </span>
               <p className="whitespace-pre-wrap">{msg.text}</p>
+
+              {/* THE EXECUTE DIRECTIVE BUTTON (Only shows for the AI)*/}
+              {msg.role === 'assistant' && msg.id !== 1 && (
+                <div className="mt-2 flex justify-end">
+                  {!executedDirectives.has(msg.id) ? (
+                    <button 
+                      onClick={() => handleExecute(msg.id)}
+                      className="flex items-center gap-1.5 bg-red-600/20 hover:bg-red-600/40 border border-red-500/50 text-red-400 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all active:scale-95"
+                    >
+                      <Target size={12} /> Execute Directive
+                    </button>
+                  ) : (
+                    <span className="flex items-center gap-1.5 bg-emerald-950/50 border border-emerald-500/50 text-emerald-400 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase">
+                      <CheckCircle size={12} /> Units Dispatched
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}

@@ -82,7 +82,8 @@ async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
         event_cause=payload.event_cause,
         priority=payload.priority,
         severity=live_severity_score,
-        radius=final_radius
+        radius=final_radius,
+        start_time=payload.start_time   # We need to pass the start_time to the AI engine to determine if it's a pre-deployment or immediate dispatch scenario
     )
 
     # ---------------------------------------------------------

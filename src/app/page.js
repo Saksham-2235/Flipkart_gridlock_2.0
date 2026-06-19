@@ -36,6 +36,9 @@ export default function Home() {
     }
   ]);
 
+  // Global Memory for executed AI commands! To prevent duplicate dispatches, we track which directives have been sent to the field.
+  const [executedDirectives, setExecutedDirectives] = useState(new Set());
+
   // Playbook Hardcoded Radius Lookup Mock Engine Pipeline
   const handlePredict = async (e) => {
     e.preventDefault();
@@ -53,7 +56,7 @@ export default function Home() {
 
     try {
       // 2. Fire the network request to the port exposed by their Docker container
-      const response = await fetch('http://localhost:8000/api/predict-anomaly', {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/predict-anomaly`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -173,6 +176,8 @@ export default function Home() {
             incidentHistory={incidentHistory}
             messages={chatMessages} 
             setMessages={setChatMessages}
+            executedDirectives={executedDirectives}
+            setExecutedDirectives={setExecutedDirectives}
           />
         )}
         {activeTab === 'diagnostics' && <SensorMatrix />}

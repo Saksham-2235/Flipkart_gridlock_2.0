@@ -1,5 +1,6 @@
 'use client';
-import { AlertTriangle, ShieldAlert, Timer, Sliders, MapPin } from 'lucide-react';
+import { useState } from 'react';   // For client-side interactivity and state management
+import { AlertTriangle, ShieldAlert, Timer, Sliders, MapPin, CalendarClock, Zap } from 'lucide-react';
 import dynamic from 'next/dynamic';
 const AnomalyMap = dynamic(() => import('./AnomalyMap'), { ssr: false });
 
@@ -11,6 +12,10 @@ export default function MissionControl({
   startTime, setStartTime,
   isLoading, dashboardData, error, handlePredict
 }) {
+
+  // Local state to toggle between Live Incident and Scheduled Event modes
+  const [isModeScheduled, setIsModeScheduled] = useState(false);
+
   return (
     <div className="flex flex-col gap-6 animate-fadeIn w-full">
       
@@ -67,23 +72,63 @@ export default function MissionControl({
         
         {/* LEFT COLUMN PANEL: INCIDENT CONTROL PANEL INPUT LOG */}
         <section className="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4 relative">
-          <div className="flex items-center gap-2 border-b border-gray-800/60 pb-3">
-            <Sliders size={14} className="text-red-500" />
-            <h2 className="text-xs font-black tracking-widest text-gray-200 uppercase">Log Incident Anomaly</h2>
+          
+          {/* 🛠️ RECTIFIED: Wrapped header and toggle in a flex-col to keep it neat */}
+          <div className="flex flex-col gap-4 border-b border-gray-800/60 pb-4">
+            <div className="flex items-center gap-2">
+              <Sliders size={14} className="text-red-500" />
+              <h2 className="text-xs font-black tracking-widest text-gray-200 uppercase">Log Anomaly Data</h2>
+            </div>
+
+            {/* 🛠️ NEW: The Unplanned vs Planned PS Requirements Toggle */}
+            <div className="flex bg-gray-950 border border-gray-800 rounded-lg p-1">
+              <button 
+                type="button"
+                onClick={() => { setIsModeScheduled(false); setEventCause('vehicle_breakdown'); }}
+                className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-[10px] font-black tracking-widest uppercase transition-all ${
+                  !isModeScheduled ? 'bg-red-500/10 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-300'
+                }`}
+              >
+                <Zap size={12} /> Live Incident
+              </button>
+              <button 
+                type="button"
+                onClick={() => { setIsModeScheduled(true); setEventCause('public_event'); }}
+                className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-[10px] font-black tracking-widest uppercase transition-all ${
+                  isModeScheduled ? 'bg-blue-500/10 text-blue-400 shadow-sm' : 'text-gray-500 hover:text-gray-300'
+                }`}
+              >
+                <CalendarClock size={12} /> Scheduled Event
+              </button>
+            </div>
           </div>
 
-          <form onSubmit={handlePredict} className="flex flex-col gap-4">
+          <form onSubmit={handlePredict} className="flex flex-col gap-4 mt-1">
+            
+            {/* 🛠️ RECTIFIED: Dynamic Dropdown based on Toggle State */}
             <div>
-              <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Event Cause Type</label>
+              <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                {isModeScheduled ? 'Planned Event Type' : 'Event Cause Type'}
+              </label>
               <select 
                 value={eventCause} 
                 onChange={(e) => setEventCause(e.target.value)}
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs font-medium text-gray-200 focus:outline-none focus:border-red-500 transition-colors cursor-pointer"
               >
-                <option value="vehicle_breakdown">Vehicle Breakdown</option>
-                <option value="water_logging">Water Logging</option>
-                <option value="pot_holes">Potholes</option>
-                <option value="accident">Accident</option>
+                {!isModeScheduled ? (
+                  <>
+                    <option value="vehicle_breakdown">Vehicle Breakdown</option>
+                    <option value="water_logging">Water Logging</option>
+                    <option value="pot_holes">Potholes</option>
+                    <option value="accident">Accident</option>
+                  </>
+                ) : (
+                  <>
+                    {/* These match the RADIUS_MAP already in your main.py! */}
+                    <option value="public_event">Public Event / Rally</option>
+                    <option value="construction">Construction / Roadworks</option>
+                  </>
+                )}
               </select>
             </div>
 
@@ -130,9 +175,10 @@ export default function MissionControl({
               </div>
             </div>
 
+            {/* 🛠️ RECTIFIED: Dynamic Label for Date/Time */}
             <div>
               <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                <Timer size={10} /> Incident Start Time
+                <Timer size={10} /> {isModeScheduled ? 'Scheduled Start Time' : 'Incident Start Time'}
               </label>
               <input 
                 type="datetime-local" required value={startTime} onChange={(e) => setStartTime(e.target.value)}
@@ -149,7 +195,7 @@ export default function MissionControl({
                   : 'bg-red-600 hover:bg-red-700 active:scale-[0.99] border border-red-500/20 text-white shadow-lg shadow-red-600/10'
               }`}
             >
-              {isLoading ? 'Running Pipelines...' : 'Predict Incident Impact'}
+              {isLoading ? 'Running Pipelines...' : (isModeScheduled ? 'Forecast Event Impact' : 'Predict Incident Impact')}
             </button>
           </form>
 

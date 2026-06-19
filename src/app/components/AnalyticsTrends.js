@@ -19,11 +19,16 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
 
   // 1. Format the events from our history array
   let liveEvents = incidentHistory.map((incident, index) => {
+    const eventDate = new Date(incident.timestamp);
+    const isFuture = eventDate > new Date();    // Time-traveling logic to determine if this is a pre-deployment scenario (future event) or an active crisis (past event)
+    
     return {
       originalIndex: index, // Keep track of the real index for the hover effect
-      name: `🚨 LIVE: ${incident.cause.replace('_', ' ').toUpperCase()}`,
+      causeRaw: incident.cause,
+      isFuture: isFuture,
+      // name: `${inFuture ? '⏳ UPCOMING' : '🚨 LIVE'}: ${incident.cause.replace('_', ' ').toUpperCase()}`,
       avgDelay: `${incident.data.estimated_duration_minutes || '--'} Mins`,
-      trend: "NEW SPIKE",
+      // trend: "NEW SPIKE",
       severity: incident.priority === 'High' ? "CRITICAL" : "MODERATE",
       isHistoryEvent: true,
       timestamp: incident.timestamp,
@@ -31,17 +36,32 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
     };
   });
 
-  // NEW FLEX: Sort multiple live events by Severity Weight!
+  // Operational Hierarchy Sorting Engine
+  // 1. Sort by Severity Weight first (CRITICAL > HIGH > MODERATE)
+  // 2. If severity is tied, LIVE crises ALWAYS trump FUTURE scheduled events
   const severityWeight = { "CRITICAL": 4, "HIGH": 3, "MODERATE": 2, "LOW": 1 };
-  liveEvents.sort((a, b) => severityWeight[b.severity] - severityWeight[a.severity]);
+  liveEvents.sort((a, b) => {
+    if (severityWeight[b.severity] !== severityWeight[a.severity]) {
+      return severityWeight[b.severity] - severityWeight[a.severity];
+    }
+    // Tie-breaker: If 'a' is a future event and 'b' is live, push 'a' down the list
+    if (a.isFuture !== b.isFuture) {
+      return a.isFuture ? 1 : -1;
+    }
+    return 0;
+  });
 
-  // Re-assign ranks so the numbers (1, 2, 3) stay in perfect order after sorting,
-  // and smartly downgrade the label of older/lower-priority events to "ACTIVE"
+  // Re-assign ranks and set dynamic names based on whether the event is live or future
   liveEvents.forEach((event, index) => { 
     event.rank = index + 1; 
-    if (index > 0) {
-      event.name = event.name.replace('🚨 LIVE', '⚠️ ACTIVE');
-      event.trend = "LOGGED";
+    const isTop = index === 0;
+
+    if (event.isFuture) {
+      event.name = `${isTop ? '⏳ UPCOMING' : '📅 PLANNED'}: ${event.causeRaw.replace('_', ' ').toUpperCase()}`;
+      event.trend = isTop ? "FORECAST" : "SCHEDULED";
+    } else {
+      event.name = `${isTop ? '🚨 LIVE' : '⚠️ ACTIVE'}: ${event.causeRaw.replace('_', ' ').toUpperCase()}`;
+      event.trend = isTop ? "NEW SPIKE" : "LOGGED";
     }
   });
 
@@ -108,6 +128,7 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                 {/* DYNAMIC INTERACTIVE SPIKES */}
                 {incidentHistory.map((incident, idx) => {
                   const eventDate = new Date(incident.timestamp);
+                  const isFuture = eventDate > new Date();
                   const hourFraction = eventDate.getHours() + (eventDate.getMinutes() / 60);
                   const liveSpikeX = (hourFraction / 24) * 500;
                   
@@ -115,19 +136,22 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                   const isHovered = hoveredIndex === idx;
                   const textAnchor = hourFraction > 18 ? "end" : "start";
                   const textOffsetX = hourFraction > 18 ? -8 : 8;
+
+                  // Color Logic: Blue for future forecasts, Red for live crises
+                  const activeColor = isFuture ? "#3b82f6" : "#ff0044";
+                  const dimColor = isFuture ? "#1e3a8a" : "#ffaa00";
                   
                   return (
                     <g key={idx} className={isHovered ? "animate-pulse" : "opacity-30 transition-opacity"}>
-                      <line x1={liveSpikeX} y1="0" x2={liveSpikeX} y2="100" stroke={isHovered ? "#ff0044" : "#ffaa00"} strokeWidth={isHovered ? "2" : "1"} strokeDasharray="4 4" />
-                      <circle cx={liveSpikeX} cy="30" r={isHovered ? "5" : "3"} fill={isHovered ? "#ff0044" : "#ffaa00"} />
+                      <line x1={liveSpikeX} y1="0" x2={liveSpikeX} y2="100" stroke={isHovered ? activeColor : dimColor} strokeWidth={isHovered ? "2" : "1"} strokeDasharray="4 4" />
+                      <circle cx={liveSpikeX} cy="30" r={isHovered ? "5" : "3"} fill={isHovered ? activeColor : dimColor} />
                       
-                      {/* Only draw the text tooltip if this specific spike is hovered! */}
                       {isHovered && (
                         <>
                           <text x={liveSpikeX + textOffsetX} y="20" fill="#ffffff" fontSize="11" fontWeight="black" textAnchor={textAnchor}>
                             {eventDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                           </text>
-                          <text x={liveSpikeX + textOffsetX} y="34" fill="#ff0044" fontSize="9" fontWeight="bold" letterSpacing="1" textAnchor={textAnchor} className="uppercase">
+                          <text x={liveSpikeX + textOffsetX} y="34" fill={activeColor} fontSize="9" fontWeight="bold" letterSpacing="1" textAnchor={textAnchor} className="uppercase">
                             {incident.cause.replace('_', ' ')}
                           </text>
                           <text x={liveSpikeX + textOffsetX} y="46" fill="#a1a1aa" fontSize="8" textAnchor={textAnchor}>
@@ -162,6 +186,11 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
             {displayJunctions.map((junction) => {
               const isCurrentlyHovered = hoveredIndex === junction.originalIndex;
               
+              // Dynamic glowing box shadows based on Future vs Live!
+              const hoverGlow = junction.isFuture 
+                ? 'bg-blue-950/40 border-blue-500/70 shadow-[0_0_20px_rgba(59,130,246,0.2)] scale-[1.02]'
+                : 'bg-red-950/40 border-red-500/70 shadow-[0_0_20px_rgba(239,68,68,0.2)] scale-[1.02]';
+
               return (
                 <div 
                   key={junction.rank + junction.name}
@@ -171,14 +200,16 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                   onMouseLeave={() => setHoveredIndex(0)} 
                   className={`border rounded-xl p-3 flex items-center justify-between transition-all cursor-pointer group ${
                     isCurrentlyHovered
-                    ? 'bg-red-950/40 border-red-500/70 shadow-[0_0_20px_rgba(239,68,68,0.2)] scale-[1.02]' 
+                    ? hoverGlow
                     : junction.isHistoryEvent 
                       ? 'bg-gray-950/80 border-gray-700 hover:border-gray-500'
                       : 'bg-gray-950/30 border-gray-800/60 opacity-50' 
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className={`text-xs font-black w-4 transition-colors ${junction.isHistoryEvent ? 'text-red-500' : 'text-gray-600'}`}>
+                    <span className={`text-xs font-black w-4 transition-colors ${
+                      junction.isHistoryEvent ? (junction.isFuture ? 'text-blue-500' : 'text-red-500') : 'text-gray-600'
+                    }`}>
                       #{junction.rank}
                     </span>
                     <div className="flex flex-col">
@@ -192,8 +223,16 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                   </div>
 
                   <div className="text-right flex flex-col">
-                    <span className={`text-xs font-black ${junction.isHistoryEvent ? 'text-red-400' : 'text-gray-400'}`}>{junction.avgDelay}</span>
-                    <span className={`text-[9px] font-bold ${junction.trend === 'NEW SPIKE' || junction.trend.startsWith('+') ? 'text-red-400' : 'text-emerald-400'}`}>
+                    <span className={`text-xs font-black ${junction.isHistoryEvent ? (junction.isFuture ? 'text-blue-400' : 'text-red-400') : 'text-gray-400'}`}>
+                      {junction.avgDelay}
+                    </span>
+                    <span className={`text-[9px] font-bold ${
+                      junction.trend === 'NEW SPIKE' || junction.trend.startsWith('+') 
+                        ? 'text-red-400' 
+                        : junction.trend === 'FORECAST' || junction.trend === 'SCHEDULED'
+                          ? 'text-blue-400'
+                          : 'text-emerald-400'
+                    }`}>
                       {junction.trend}
                     </span>
                   </div>
