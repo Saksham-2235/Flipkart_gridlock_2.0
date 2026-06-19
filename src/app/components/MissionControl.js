@@ -170,9 +170,10 @@ export default function MissionControl({
           {/* Live Map Layer Integration */}
           <div className="bg-gray-900 border border-gray-800 rounded-xl h-72 overflow-hidden relative">
             <AnomalyMap 
-              latitude={parseFloat(latitude)} 
-              longitude={longitude} 
-              radius={dashboardData?.impact_radius_meters || 0} 
+              predictionData={dashboardData}
+              currentLat={parseFloat(latitude)} 
+              currentLng={longitude} 
+              // radius={dashboardData?.impact_radius_meters || 0} 
             />
           </div>
 

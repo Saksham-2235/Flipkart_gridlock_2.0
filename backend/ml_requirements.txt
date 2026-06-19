@@ -3,4 +3,5 @@ numpy
 pandas
 scikit-learn
 scipy
-xgboost == 3.2.0    # no deps
+# install this separately: pip install xgboost==3.2.0 --no-deps
+xgboost==3.2.0

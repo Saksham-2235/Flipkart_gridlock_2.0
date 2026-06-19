@@ -1,20 +1,55 @@
-import React from 'react';
-import { MapContainer, TileLayer, Circle, Marker, Popup } from 'react-leaflet';
+"use client";
+import React, { useEffect } from 'react';
+import { MapContainer, TileLayer, Circle, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './AnomalyMap.css'; // Import the pulsing animation
 
-export default function AnomalyMap() {
-  // Mock API Response integrating Astram dataset parameters
-  const eventData = {
-    latitude: 12.936586,
-    longitude: 77.512674,
-    event_cause: "vehicle_breakdown", // Mapping to dataset causes
-    priority: "High",                 // Mapping to dataset priorities
-    severity_score: 92,
-    impact_radius_meters: 1500,
-    estimated_duration_hours: 4.5,
-    ai_recommendation: "Deploy 1 heavy towing truck and 4 traffic wardens to divert traffic from Mysore Road. Establish barricades at Jnana Bharathi."
+// --- Helper component to smoothly move the Leaflet camera ---
+function MapUpdater({ center }) {
+  const map = useMap();
+  useEffect(() => {
+    if (center[0] && center[1]) {
+      map.flyTo(center, 14, { animate: true, duration: 1.5 });
+    }
+  }, [center, map]);
+  return null;
+}
+// -------------------------------------------------------------------
+
+export default function AnomalyMap({ predictionData, currentLat, currentLng }) {
+  // // Mock API Response integrating Astram dataset parameters
+  // const eventData = {
+  //   latitude: 12.936586,
+  //   longitude: 77.512674,
+  //   event_cause: "vehicle_breakdown", // Mapping to dataset causes
+  //   priority: "High",                 // Mapping to dataset priorities
+  //   severity_score: 92,
+  //   impact_radius_meters: 1500,
+  //   estimated_duration_hours: 4.5,
+  //   ai_recommendation: "Deploy 1 heavy towing truck and 4 traffic wardens to divert traffic from Mysore Road. Establish barricades at Jnana Bharathi."
+  // };
+
+  // DYNAMIC DATA WIRING: Use backend data if available, otherwise use defaults
+  const eventData = predictionData ? {
+    latitude: currentLat,
+    longitude: currentLng,
+    event_cause: predictionData.event_cause || "anomaly",
+    priority: predictionData.priority || "Medium",
+    severity_score: predictionData.severity_score || 0,
+    impact_radius_meters: predictionData.impact_radius_meters || 500,
+    estimated_duration_hours: predictionData.estimated_duration_minutes ? (predictionData.estimated_duration_minutes / 60).toFixed(1) : 0,
+    ai_recommendation: predictionData.ai_recommendation || "Awaiting strategy..."
+  } : {
+    // Default state before user hits submit
+    latitude: currentLat || 12.9716, 
+    longitude: currentLng || 77.5946,
+    event_cause: "Awaiting Input",
+    priority: "Pending",
+    severity_score: 0,
+    impact_radius_meters: 100,
+    estimated_duration_hours: 0,
+    ai_recommendation: "Submit an incident to deploy ATLAS AI."
   };
 
   // Feature 1: Dynamic Colors Based on Severity
@@ -57,13 +92,16 @@ export default function AnomalyMap() {
     <MapContainer 
       center={[eventData.latitude, eventData.longitude]} 
       zoom={14} 
-      style={{ height: "600px", width: "100%", borderRadius: "12px", background: "#1a1a1a" }}
+      style={{ height: "100%", width: "100%", borderRadius: "12px", background: "#1a1a1a" }}
     >
       <TileLayer
         url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
         attribution='&copy; CARTO'
       />
       
+      {/* This invisible component moves the camera when lat/lng changes */}
+      <MapUpdater center={[eventData.latitude, eventData.longitude]} />
+
       {/* Feature 3: Interactive Data Popups */}
       <Marker position={[eventData.latitude, eventData.longitude]} icon={customMarker}>
         <Popup className="dark-popup">

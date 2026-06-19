@@ -3,7 +3,7 @@ version: '3.8'
 services:
   db:
     image: postgres:15-alpine
-    container_name: gridlock_db
+    container_name: gridlock_db_check_saksham
     environment:
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: adminpassword
@@ -18,7 +18,7 @@ services:
       context: ./backend
     container_name: gridlock_backend
     ports:
-      - "8000:8000"
+      - "8080:8080"
     environment:
       - DATABASE_URL=postgresql://admin:adminpassword@db:5432/traffic_events
     depends_on:

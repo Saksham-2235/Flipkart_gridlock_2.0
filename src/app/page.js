@@ -24,6 +24,18 @@ export default function Home() {
   const [dashboardData, setDashboardData] = useState(null);
   const [error, setError] = useState(null);
 
+  // Memory bank to hold up to 5 historical incidents
+  const [incidentHistory, setIncidentHistory] = useState([]);
+
+  // Global Memory for ATLAS Copilot so it survives tab switching!
+  const [chatMessages, setChatMessages] = useState([
+    {
+      id: 1,
+      role: 'assistant',
+      text: "GridLock 2.0 Gemini Tactical Copilot online. Telemetry pipeline handshakes confirmed. Select an active threat context above and ask for containment strategies.",
+    }
+  ]);
+
   // Playbook Hardcoded Radius Lookup Mock Engine Pipeline
   const handlePredict = async (e) => {
     e.preventDefault();
@@ -55,6 +67,18 @@ export default function Home() {
       
       // 3. Populate your metrics summary cards and map parameters with actual model telemetry!
       setDashboardData(data);
+
+      // Push the latest incident into our running history log!
+      setIncidentHistory(prevHistory => {
+        const newEvent = {
+          data: data,
+          cause: eventCause,
+          priority: priority,
+          timestamp: startTime  // We use exact time you selected in the form!
+        };
+        // Add new event to the top, and keep only the latest 5
+        return [newEvent, ...prevHistory].slice(0,5);
+      });
     } catch (err) {
       setError("Pipeline Connection Error: " + err.message);
     } finally {
@@ -136,8 +160,21 @@ export default function Home() {
             handlePredict={handlePredict}
           />
         )}
-        {activeTab === 'trends' && <AnalyticsTrends />}
-        {activeTab === 'copilot' && <TacticalCopilot />}
+        {/* Pass Live ML state down to the Trends tab! */}
+        {activeTab === 'trends' && (
+          <AnalyticsTrends 
+            // dashboardData={dashboardData}
+            // eventCause={eventCause}
+            // priority={priority}
+            incidentHistory={incidentHistory}
+          />)}
+        {activeTab === 'copilot' && (
+          <TacticalCopilot
+            incidentHistory={incidentHistory}
+            messages={chatMessages} 
+            setMessages={setChatMessages}
+          />
+        )}
         {activeTab === 'diagnostics' && <SensorMatrix />}
       </div>
     </main>

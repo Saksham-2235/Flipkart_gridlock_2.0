@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 # Import our database, AI engine, and ML files
 import models
 from database import engine, get_db
-from ai_engine import get_tactical_recommendation
+from ai_engine import get_tactical_recommendation, get_copilot_response
 from inference import predict_severity
 # Autocreate the database tables based on our models.py
 models.Base.metadata.create_all(bind=engine)
@@ -29,6 +29,11 @@ class EventPayload(BaseModel):
     longitude: float
     start_time: str
     priority: str
+
+# Incoming chat messages from the frontend
+class ChatPayload(BaseModel):
+    message: str
+    context: str = ""   # Optional context string sent from the frontend
 
 # 3. Radius Lookup Dictionary (Teammate 2's Domain)
 RADIUS_MAP = {
@@ -108,6 +113,15 @@ async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
         "ai_recommendation": live_ai_recommendation,
         "status": "success"
     }
+
+# ---------------------------------------------------------
+# ATLAS COPILOT CHAT ENDPOINT
+# ---------------------------------------------------------
+@app.post("/api/chat")
+async def copilot_chat(payload: ChatPayload):
+    # Route the user's message to the secondary Gemini client
+    reply = get_copilot_response(payload.message, payload.context)
+    return {"reply": reply}
 
 # 5. Health Check (Stops the 404 Errors)
 @app.get("/")

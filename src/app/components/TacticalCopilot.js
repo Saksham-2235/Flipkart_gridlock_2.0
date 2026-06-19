@@ -1,20 +1,22 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
-import { Bot, Send, ShieldAlert, CornerDownLeft, Sparkles } from 'lucide-react';
+import { Bot, Send, ShieldAlert, CornerDownLeft, Sparkles, Target } from 'lucide-react';
 
-export default function TacticalCopilot() {
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      role: 'assistant',
-      text: "GridLock 2.0 Gemini Tactical Copilot online. Telemetry pipeline handshakes confirmed. Ask me for containment strategies, alternative evacuation corridors, or resource routing logs.",
-    }
-  ]);
+export default function TacticalCopilot({ incidentHistory = [], messages, setMessages }) {
+  // const [messages, setMessages] = useState([
+  //   {
+  //     id: 1,
+  //     role: 'assistant',
+  //     text: "GridLock 2.0 Gemini Tactical Copilot online. Telemetry pipeline handshakes confirmed. Ask me for containment strategies, alternative evacuation corridors, or resource routing logs.",
+  //   }
+  // ]);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  // Track which incident the officer has selected as context (defaults to 0, the newest)
+  const [selectedContextIndex, setSelectedContextIndex] = useState(0);
+
   const chatEndRef = useRef(null);
 
-  // Auto-scroll mechanics to keep timeline monitoring fluent
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
@@ -24,39 +26,100 @@ export default function TacticalCopilot() {
     if (!inputMessage.trim()) return;
 
     const userText = inputMessage;
+    // Instantly show the user's message in the UI
     setMessages(prev => [...prev, { id: Date.now(), role: 'user', text: userText }]);
     setInputMessage('');
     setIsTyping(true);
 
-    // Simulate a 1.5s AI inference thinking delay
-    setTimeout(() => {
-      let botResponse = `Analysis complete for query: "${userText}". Baseline models indicate standard deployment rules apply. Monitor downstream nodes for flow divergence.`;
-      
-      // Local operational overrides to make the sandbox interactive
-      if (userText.toLowerCase().includes('silk board') || userText.toLowerCase().includes('accident')) {
-        botResponse = "TACTICAL DIRECTIVE: Silk Board incident logged. Heavy congestion cascade expected on Outer Ring Road. Overwrite cycle timings for Zone 4 signal clusters immediately. Divert inbound commercial cargo toward bypass corridors.";
-      } else if (userText.toLowerCase().includes('flood') || userText.toLowerCase().includes('water')) {
-        botResponse = "ENVIRONMENTAL EMERGENCY CRITERIA MET: Localized waterlogging detected. Dispatching municipal drainage unit to primary coordinate sector. Adjusting public transit routing schedules across adjacent lanes.";
+  // Build the secret context string from the selected incident to send to Gemini
+    let contextStr = "No active incident selected.";
+    if (incidentHistory.length > 0 && incidentHistory[selectedContextIndex]) {
+      const activeIncident = incidentHistory[selectedContextIndex];
+      contextStr = `
+        Target Incident: ${activeIncident.cause}
+        Priority Level: ${activeIncident.priority}
+        Impact Radius: ${activeIncident.data.impact_radius_meters} meters
+        Estimated Delay: ${activeIncident.data.estimated_duration_minutes} minutes
+      `;
+    }
+  
+    try {
+      // 2. Ping the FastAPI backend (Using 127.0.0.1 to protect your Wi-Fi!)
+      const response = await fetch('http://127.0.0.1:8000/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          message: userText,
+          context: contextStr // Sending the live data context to the AI!
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server Error: ${response.status}`);
       }
 
-      setMessages(prev => [...prev, { id: Date.now(), role: 'assistant', text: botResponse }]);
+      const data = await response.json();
+      
+      // 3. Append the real AI response to the chat
+      setMessages(prev => [...prev, { id: Date.now(), role: 'assistant', text: data.reply }]);
+      
+    } catch (error) {
+      // Fallback UI if the backend is down
+      setMessages(prev => [...prev, { 
+        id: Date.now(), 
+        role: 'assistant', 
+        text: "⚠️ SYSTEM OFFLINE: Unable to reach ATLAS neural routing matrix. Check Uvicorn terminal logs." 
+      }]);
+    } finally {
       setIsTyping(false);
-    }, 1500);
+    }
   };
 
   return (
     <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-xl h-[calc(100vh-140px)] animate-fadeIn w-full overflow-hidden">
       
+      {/* 🛠️ RECTIFIED: Changed this header to "flex-col gap-3" so the Title Row and Context Row stack vertically inside the same header box */}
       {/* TERMINAL HEADER HEADER CONTROL */}
-      <div className="bg-gray-950/60 border-b border-gray-800 px-5 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Bot size={14} className="text-red-500" />
-          <h2 className="text-xs font-black tracking-widest text-gray-200 uppercase">ATLAS Gemini Tactical Copilot</h2>
+      <div className="bg-gray-950/60 border-b border-gray-800 px-5 py-3 flex flex-col gap-3">
+        
+        {/* 🛠️ RECTIFIED: Wrapped your Title and Sparkles badge in a "flex justify-between" row */}
+        {/* Top Row: Title */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Bot size={14} className="text-red-500" />
+            <h2 className="text-xs font-black tracking-widest text-gray-200 uppercase">ATLAS Gemini Tactical Copilot</h2>
+          </div>
+          <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded text-[9px] font-black tracking-widest text-red-400 uppercase">
+            <Sparkles size={10} className="animate-pulse" /> LLM Reasoning Layer
+          </div>
         </div>
-        <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded text-[9px] font-black tracking-widest text-red-400 uppercase">
-          <Sparkles size={10} className="animate-pulse" /> LLM Reasoning Layer
-        </div>
-      </div>
+
+        {/* Bottom Row: ACTIVE THREAT CONTEXT SELECTOR */}
+        {incidentHistory.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
+            <span className="text-[10px] font-bold text-gray-500 uppercase shrink-0 flex items-center gap-1">
+              <Target size={10} /> Lock Context:
+            </span>
+            {incidentHistory.map((incident, idx) => {
+              const isSelected = selectedContextIndex === idx;
+              return (
+                <button
+                  key={idx}
+                  onClick={() => setSelectedContextIndex(idx)}
+                  className={`shrink-0 px-3 py-1 rounded text-[10px] font-black tracking-wider uppercase transition-all ${
+                    isSelected 
+                    ? 'bg-red-950/50 border border-red-500 text-red-400 shadow-[0_0_10px_rgba(239,68,68,0.2)]' 
+                    : 'bg-gray-900 border border-gray-700 text-gray-500 hover:text-gray-300 hover:border-gray-500'
+                  }`}
+                >
+                  #{idx + 1} {incident.cause.replace('_', ' ')}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div> 
+      {/* 🛠️ RECTIFIED: Removed the stray </div> that was sitting here and breaking the layout! */}
 
       {/* CHAT MESSAGES PANEL VIEWBOX */}
       <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4 bg-gray-950/20 custom-scrollbar">
@@ -78,7 +141,7 @@ export default function TacticalCopilot() {
               <span className="text-[9px] font-black tracking-wider text-gray-500 uppercase">
                 {msg.role === 'user' ? 'Operator Terminal' : 'ATLAS AI Node'}
               </span>
-              <p>{msg.text}</p>
+              <p className="whitespace-pre-wrap">{msg.text}</p>
             </div>
           </div>
         ))}
