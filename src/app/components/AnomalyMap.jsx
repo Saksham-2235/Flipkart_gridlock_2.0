@@ -36,7 +36,7 @@ export default function AnomalyMap({ predictionData, currentLat, currentLng }) {
     longitude: currentLng,
     event_cause: predictionData.event_cause || "anomaly",
     priority: predictionData.priority || "Medium",
-    severity_score: predictionData.severity_score || 0,
+    severity_score: predictionData.severity_score ? Math.round(predictionData.severity_score*100) : 0,
     impact_radius_meters: predictionData.impact_radius_meters || 500,
     estimated_duration_hours: predictionData.estimated_duration_minutes ? (predictionData.estimated_duration_minutes / 60).toFixed(1) : 0,
     ai_recommendation: predictionData.ai_recommendation || "Awaiting strategy..."
@@ -110,7 +110,7 @@ export default function AnomalyMap({ predictionData, currentLat, currentLng }) {
               🚨 {eventData.event_cause.replace('_', ' ')}
             </h3>
             <p style={{ margin: '4px 0' }}><strong>Priority:</strong> {eventData.priority}</p>
-            <p style={{ margin: '4px 0' }}><strong>Severity:</strong> {eventData.severity_score}/1</p>
+            <p style={{ margin: '4px 0' }}><strong>Severity:</strong> {eventData.severity_score}/100</p>
             <p style={{ margin: '4px 0' }}><strong>Duration:</strong> ~{eventData.estimated_duration_hours} Hrs</p>
             <div style={{ marginTop: '10px', padding: '8px', background: '#f5f5f5', borderRadius: '4px', fontSize: '12px' }}>
               <strong>AI Strategy:</strong> {eventData.ai_recommendation}
