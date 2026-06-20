@@ -110,7 +110,7 @@ export default function AnomalyMap({ predictionData, currentLat, currentLng }) {
               🚨 {eventData.event_cause.replace('_', ' ')}
             </h3>
             <p style={{ margin: '4px 0' }}><strong>Priority:</strong> {eventData.priority}</p>
-            <p style={{ margin: '4px 0' }}><strong>Severity:</strong> {eventData.severity_score}/100</p>
+            <p style={{ margin: '4px 0' }}><strong>Severity:</strong> {eventData.severity_score}/1</p>
             <p style={{ margin: '4px 0' }}><strong>Duration:</strong> ~{eventData.estimated_duration_hours} Hrs</p>
             <div style={{ marginTop: '10px', padding: '8px', background: '#f5f5f5', borderRadius: '4px', fontSize: '12px' }}>
               <strong>AI Strategy:</strong> {eventData.ai_recommendation}
