@@ -112,6 +112,7 @@ async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
         "estimated_duration_minutes": live_duration_minutes,
         "impact_radius_meters": final_radius,
         "ai_recommendation": live_ai_recommendation,
+        "priority": payload.priority,
         "status": "success"
     }
 
