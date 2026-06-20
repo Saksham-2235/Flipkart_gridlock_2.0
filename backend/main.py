@@ -35,7 +35,7 @@ class ChatPayload(BaseModel):
     message: str
     context: str = ""   # Optional context string sent from the frontend
 
-# 3. Radius Lookup Dictionary (Teammate 2's Domain)
+# 3. Radius Lookup Dictionary 
 RADIUS_MAP = {
     "vehicle_breakdown": 500,
     "water_logging": 1200,
@@ -48,15 +48,28 @@ RADIUS_MAP = {
 # 4. The Main API Endpoint (Now with Database Injection)
 @app.post("/api/predict-anomaly")
 async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
+
+    # ---------------------------------------------------------
+    # 1. THE SECURITY GEOFENCE (OOD Data Interceptor)
+    # ---------------------------------------------------------
+    # Bengaluru Approximate Bounding Box: Lat 12.69 to 13.17, Lon 77.33 to 77.88
+    is_within_bengaluru = (12.69 <= payload.latitude <= 13.17) and (77.33 <= payload.longitude <= 77.88)
     
+    if not is_within_bengaluru:
+        # Intercept and return a safe 0-baseline response for Out-Of-Distribution coordinates
+        return {
+            "severity_score": 0.0,
+            "estimated_duration_minutes": 0,
+            "impact_radius_meters": 0,
+            "ai_recommendation": "⚠️ OUT-OF-DISTRIBUTION COORDINATE DETECTED: Location is outside the Bengaluru jurisdiction geofence. Automated AI dispatch suspended to prevent false-positive resource allocation.",
+            "priority": payload.priority,
+            "status": "success"
+        }
+
     # Calculate radius based on the lookup table
     # Default to 600 if the event_cause is somehow not in the dictionary
     base_radius = RADIUS_MAP.get(payload.event_cause, 600)
     
-    # # TODO ON DAY 3: Swap these hardcoded values with Teammate 1's model.predict()
-    # mock_severity_score = 0.88
-    # mock_duration_minutes = 270
-
     # ---------------------------------------------------------
     # Live Machine Learning Inference
     # ---------------------------------------------------------

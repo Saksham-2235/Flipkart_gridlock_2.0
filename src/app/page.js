@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { LayoutDashboard, BarChart3, Bot, Activity, LogOut } from 'lucide-react';
 
 // Import our Tab Panels
@@ -38,6 +38,31 @@ export default function Home() {
 
   // Global Memory for executed AI commands! To prevent duplicate dispatches, we track which directives have been sent to the field.
   const [executedDirectives, setExecutedDirectives] = useState(new Set());
+
+  // We use a useEffect running only once on mount to prevent Next.js server/client hydration mismatches.
+  useEffect(() => {
+    const savedHistory = localStorage.getItem('gridlock_incidentHistory');
+    const savedChats = localStorage.getItem('gridlock_chatMessages');
+    const savedDirectives = localStorage.getItem('gridlock_executedDirectives');
+
+    if (savedHistory) setIncidentHistory(JSON.parse(savedHistory));
+    if (savedChats) setChatMessages(JSON.parse(savedChats));
+    if (savedDirectives) setExecutedDirectives(new Set(JSON.parse(savedDirectives)));
+  }, []);
+
+  // These hooks trigger automatically whenever your arrays or sets update, saving them silently in the background.
+  useEffect(() => {
+    localStorage.setItem('gridlock_incidentHistory', JSON.stringify(incidentHistory));
+  }, [incidentHistory]);
+
+  useEffect(() => {
+    localStorage.setItem('gridlock_chatMessages', JSON.stringify(chatMessages));
+  }, [chatMessages]);
+
+  useEffect(() => {
+    // Sets cannot be directly converted to JSON, so we cast it to an Array first.
+    localStorage.setItem('gridlock_executedDirectives', JSON.stringify(Array.from(executedDirectives)));
+  }, [executedDirectives]);
 
   // Playbook Hardcoded Radius Lookup Mock Engine Pipeline
   const handlePredict = async (e) => {
