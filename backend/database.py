@@ -13,8 +13,10 @@ SQLALCHEMY_DATABASE_URL = os.getenv(
 )
 
 # Create the SQLAlchemy Engine
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
-
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL,
+    pool_pre_ping=True
+)
 # Create a Session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

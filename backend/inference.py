@@ -37,7 +37,15 @@ def predict_severity(
         calibrated_classifier = pickle.load(f)
 
     # 2. Parse Temporal Data & Compute Cyclical Components
-    dt = pd.to_datetime(start_time)
+    try:
+        dt = pd.to_datetime(start_time)
+        # If pandas fails or returns a NaT (Not a Time) object due to bad string formats
+        if pd.isna(dt):
+            dt = pd.Timestamp.now()
+    except Exception:
+        # Hard fallback to current operational time if text is unparseable
+        dt = pd.Timestamp.now()    
+    
     hour = dt.hour
     day_of_week = dt.dayofweek
 
