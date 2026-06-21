@@ -23,6 +23,13 @@ export default function MissionControl({
     return (new Date(dateObj - offset)).toISOString().slice(0, 16);
   };
 
+  // --- NEW BULLETPROOF FIX: Track if the component has mounted on the client ---
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+  // ----------------------------------------------------------------------------
+
   const now = new Date();
 
   // 1. Live Incident Boundaries (Past 7 days up to right NOW)
@@ -213,11 +220,9 @@ export default function MissionControl({
                 required 
                 value={startTime} 
                 onChange={(e) => setStartTime(e.target.value)}
-                min={isModeScheduled ? scheduledMin : liveMin}
-                max={isModeScheduled ? scheduledMax : liveMax}
-                // --- NEW FIX: Tells React to ignore the 1-minute server/client clock difference ---
-                suppressHydrationWarning={true}
-                // ---------------------------------------------------------------------------------
+               // --- Only apply the time limits AFTER the browser takes over ---
+                min={isMounted ? (isModeScheduled ? scheduledMin : liveMin) : ""}
+                max={isMounted ? (isModeScheduled ? scheduledMax : liveMax) : ""}
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs font-medium text-gray-200 focus:outline-none focus:border-red-500 transition-colors"
               />
             </div>
