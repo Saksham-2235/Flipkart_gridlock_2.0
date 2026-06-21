@@ -1,22 +1,38 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
-import { Bot, Send, ShieldAlert, CornerDownLeft, Sparkles, Target, CheckCircle } from 'lucide-react';
+import { Bot, Send, ShieldAlert, CornerDownLeft, Sparkles, Target, CheckCircle, RefreshCw } from 'lucide-react';
 
-export default function TacticalCopilot({ incidentHistory = [], messages, setMessages, executedDirectives, setExecutedDirectives }) {
-  // const [messages, setMessages] = useState([
-  //   {
-  //     id: 1,
-  //     role: 'assistant',
-  //     text: "GridLock 2.0 Gemini Tactical Copilot online. Telemetry pipeline handshakes confirmed. Ask me for containment strategies, alternative evacuation corridors, or resource routing logs.",
-  //   }
-  // ]);
+export default function TacticalCopilot({ incidentHistory = [], messages, setMessages, executedDirectives, setExecutedDirectives, markIncidentResolved }) {
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  // Track which incident the officer has selected as context (defaults to 0, the newest)
   const [selectedContextIndex, setSelectedContextIndex] = useState(0);
   
+  useEffect(() => {
+    const currentlySelected = incidentHistory[selectedContextIndex];
+    if (currentlySelected && currentlySelected.resolved) {
+      const nextActiveIndex = incidentHistory.findIndex(inc => !inc.resolved);
+      if (nextActiveIndex !== -1) {
+        setSelectedContextIndex(nextActiveIndex);
+      }
+    }
+  }, [incidentHistory, selectedContextIndex]);
+
+  const handleClearTerminal = () => {
+    setMessages([
+      {
+        id: Date.now(),
+        role: 'assistant',
+        text: "GridLock 2.0 Gemini Tactical Copilot online. Terminal refreshed. Telemetry pipeline handshakes confirmed. Awaiting new inputs.",
+      }
+    ]);
+  };
+
   const handleExecute = (messageId) => {
     setExecutedDirectives(prev => new Set(prev).add(messageId));
+
+    if (incidentHistory.length > 0 && incidentHistory[selectedContextIndex]) {
+      markIncidentResolved(incidentHistory[selectedContextIndex].timestamp);
+    }
   };
 
   const chatEndRef = useRef(null);
@@ -30,14 +46,19 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
     if (!inputMessage.trim()) return;
 
     const userText = inputMessage;
-    // Instantly show the user's message in the UI
-    setMessages(prev => [...prev, { id: Date.now(), role: 'user', text: userText }]);
+    
+    let activeIncidentName = 'GENERAL COMM';
+    if (incidentHistory.length > 0 && incidentHistory[selectedContextIndex] && !incidentHistory[selectedContextIndex].resolved) {
+      activeIncidentName = incidentHistory[selectedContextIndex].cause.replace('_', ' ').toUpperCase();
+    }
+
+    setMessages(prev => [...prev, { id: Date.now(), role: 'user', text: userText, contextTag: activeIncidentName }]);
     setInputMessage('');
     setIsTyping(true);
 
-  // Build the secret context string from the selected incident to send to Gemini
-    let contextStr = "No active incident selected.";
-    if (incidentHistory.length > 0 && incidentHistory[selectedContextIndex]) {
+    let contextStr = "No active incident selected. The city grid is currently clear.";
+    
+    if (incidentHistory.length > 0 && incidentHistory[selectedContextIndex] && !incidentHistory[selectedContextIndex].resolved) {
       const activeIncident = incidentHistory[selectedContextIndex];
       contextStr = `
         Target Incident: ${activeIncident.cause}
@@ -48,13 +69,12 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
     }
   
     try {
-      // 2. Ping the FastAPI backend (Using 127.0.0.1 to protect your Wi-Fi!)
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           message: userText,
-          context: contextStr // Sending the live data context to the AI!
+          context: contextStr 
         }),
       });
 
@@ -64,11 +84,9 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
 
       const data = await response.json();
       
-      // 3. Append the real AI response to the chat
       setMessages(prev => [...prev, { id: Date.now(), role: 'assistant', text: data.reply }]);
       
     } catch (error) {
-      // Fallback UI if the backend is down
       setMessages(prev => [...prev, { 
         id: Date.now(), 
         role: 'assistant', 
@@ -82,29 +100,35 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
   return (
     <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-xl h-[calc(100vh-140px)] animate-fadeIn w-full overflow-hidden">
       
-      {/* 🛠️ RECTIFIED: Changed this header to "flex-col gap-3" so the Title Row and Context Row stack vertically inside the same header box */}
-      {/* TERMINAL HEADER HEADER CONTROL */}
       <div className="bg-gray-950/60 border-b border-gray-800 px-5 py-3 flex flex-col gap-3">
         
-        {/* 🛠️ RECTIFIED: Wrapped your Title and Sparkles badge in a "flex justify-between" row */}
-        {/* Top Row: Title */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Bot size={14} className="text-red-500" />
             <h2 className="text-xs font-black tracking-widest text-gray-200 uppercase">ATLAS Gemini Tactical Copilot</h2>
           </div>
-          <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded text-[9px] font-black tracking-widest text-red-400 uppercase">
-            <Sparkles size={10} className="animate-pulse" /> LLM Reasoning Layer
+          
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={handleClearTerminal}
+              className="flex items-center gap-1.5 bg-gray-900 hover:bg-gray-800 border border-gray-700 hover:border-gray-500 text-gray-400 hover:text-gray-200 px-2 py-0.5 rounded text-[9px] font-black tracking-widest uppercase transition-all"
+              title="Clear Terminal Chat History"
+            >
+              <RefreshCw size={10} /> Wipe Terminal
+            </button>
+            <div className="hidden sm:flex items-center gap-1.5 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded text-[9px] font-black tracking-widest text-red-400 uppercase">
+              <Sparkles size={10} className="animate-pulse" /> LLM Reasoning Layer
+            </div>
           </div>
         </div>
 
-        {/* Bottom Row: ACTIVE THREAT CONTEXT SELECTOR */}
-        {incidentHistory.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
+        {incidentHistory.some(incident => !incident.resolved) && (
+          <div className="flex flex-wrap items-center gap-2 pb-1">
             <span className="text-[10px] font-bold text-gray-500 uppercase shrink-0 flex items-center gap-1">
               <Target size={10} /> Lock Context:
             </span>
             {incidentHistory.map((incident, idx) => {
+              if (incident.resolved) return null;
               const isSelected = selectedContextIndex === idx;
               return (
                 <button
@@ -123,9 +147,7 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
           </div>
         )}
       </div> 
-      {/* 🛠️ RECTIFIED: Removed the stray </div> that was sitting here and breaking the layout! */}
 
-      {/* CHAT MESSAGES PANEL VIEWBOX */}
       <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4 bg-gray-950/20 custom-scrollbar">
         {messages.map((msg) => (
           <div 
@@ -142,12 +164,21 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
               </div>
             )}
             <div className="flex flex-col gap-1 w-full">
-              <span className="text-[9px] font-black tracking-wider text-gray-500 uppercase">
-                {msg.role === 'user' ? 'Operator Terminal' : 'ATLAS AI Node'}
-              </span>
+              
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[9px] font-black tracking-wider text-gray-500 uppercase">
+                  {msg.role === 'user' ? 'Operator Terminal' : 'ATLAS AI Node'}
+                </span>
+                
+                {msg.role === 'user' && msg.contextTag && (
+                  <span className="bg-gray-950 border border-gray-700/80 px-1.5 py-0.5 rounded text-[8px] font-black tracking-widest text-gray-400 uppercase shadow-inner">
+                    REF: {msg.contextTag}
+                  </span>
+                )}
+              </div>
+
               <p className="whitespace-pre-wrap">{msg.text}</p>
 
-              {/* THE EXECUTE DIRECTIVE BUTTON (Only shows for the AI)*/}
               {msg.role === 'assistant' && msg.id !== 1 && (
                 <div className="mt-2 flex justify-end">
                   {!executedDirectives.has(msg.id) ? (
@@ -159,7 +190,7 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
                     </button>
                   ) : (
                     <span className="flex items-center gap-1.5 bg-emerald-950/50 border border-emerald-500/50 text-emerald-400 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase">
-                      <CheckCircle size={12} /> Units Dispatched
+                      <CheckCircle size={12} /> Units Dispatched (Resolved)
                     </span>
                   )}
                 </div>
@@ -168,7 +199,6 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
           </div>
         ))}
 
-        {/* Dynamic Typing/Inference Radar Indicator */}
         {isTyping && (
           <div className="self-start bg-gray-900 border border-gray-800/80 rounded-xl p-4 text-xs text-gray-500 flex items-center gap-2 font-bold tracking-wider uppercase animate-pulse">
             <ShieldAlert size={12} className="text-red-500 animate-spin" />
@@ -178,7 +208,6 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
         <div ref={chatEndRef} />
       </div>
 
-      {/* FIXED FOOTER INPUT CONSOLE CONTROLLER */}
       <div className="bg-gray-950/60 border-t border-gray-800 p-4">
         <form onSubmit={handleSendMessage} className="relative flex items-center bg-gray-950 border border-gray-800 rounded-xl focus-within:border-red-500 transition-colors px-3 py-2.5">
           <input
@@ -189,7 +218,7 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
             className="w-full bg-transparent text-xs font-medium text-gray-100 placeholder-gray-600 focus:outline-none pr-12"
           />
           <div className="absolute right-3 flex items-center gap-2">
-            <span className="text-[9px] font-black text-gray-600 tracking-wider uppercase border border-gray-800/80 bg-gray-950 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+            <span className="text-[9px] font-black text-gray-600 tracking-wider uppercase border border-gray-800/80 bg-gray-950 px-1.5 py-0.5 rounded flex items-center gap-0.5 hidden sm:flex">
               Enter <CornerDownLeft size={8} />
             </span>
             <button

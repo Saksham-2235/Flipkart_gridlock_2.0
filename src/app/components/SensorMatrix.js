@@ -3,7 +3,7 @@ import { Activity, ShieldCheck, Cpu, HardDrive, RefreshCw } from 'lucide-react';
 
 export default function SensorMatrix() {
   
-  // Hardcoded IoT matrix data matching the style parameters of your final image
+  // mock sensor data (todo: connect to real IoT stream later)
   const integrityMetrics = [
     { id: "M-109", type: "Loop Detector Feed", zone: "Zone 1 (North)", integrity: "98.4%", status: "ONLINE" },
     { id: "M-441", type: "CCTV Video Telemetry", zone: "Zone 4 (Silk Board)", integrity: "41.2%", status: "CONTAMINATED" },
@@ -15,7 +15,7 @@ export default function SensorMatrix() {
   return (
     <div className="flex flex-col gap-6 animate-fadeIn w-full">
       
-      {/* HEADER MATRIX STATUS BANNER */}
+      {/* header */}
       <div className="w-full bg-gray-900 border border-gray-800/60 rounded-xl p-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Activity size={14} className="text-red-500" />
@@ -26,7 +26,7 @@ export default function SensorMatrix() {
         </div>
       </div>
 
-      {/* TOP METRIC DIAGNOSTIC BLOCKS */}
+      {/* kpi blocks */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-gray-900 border border-gray-800/60 p-4 rounded-xl flex items-center justify-between">
           <div>
@@ -58,7 +58,7 @@ export default function SensorMatrix() {
         </div>
       </div>
 
-      {/* DETAILED LOG INTEGRITY LIST LAYOUT CONTAINER */}
+      {/* sensor grid */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4">
         <div className="border-b border-gray-800/60 pb-3">
           <h3 className="text-xs font-black tracking-widest text-gray-200 uppercase">Edge Sensor Health Grid</h3>

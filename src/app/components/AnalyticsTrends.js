@@ -5,10 +5,8 @@ import { BarChart3, TrendingUp, Calendar, AlertCircle } from 'lucide-react';
 export default function AnalyticsTrends({ incidentHistory = [] }) {
   const [timeRange, setTimeRange] = useState('7d');
   
-  // State to track which card the user is hovering over
   const [hoveredIndex, setHoveredIndex] = useState(0);
 
-  // Hardcoded baseline dataset
   const baseJunctions = [
     { name: "Silk Board Junction", avgDelay: "42 Mins", trend: "+12%", severity: "CRITICAL" },
     { name: "Hebbal Flyover Core", avgDelay: "35 Mins", trend: "+8%", severity: "HIGH" },
@@ -17,18 +15,17 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
     { name: "Marathahalli Bridge", avgDelay: "24 Mins", trend: "-7%", severity: "MODERATE" },
   ];
 
-  // 1. Format the events from our history array
-  let liveEvents = incidentHistory.map((incident, index) => {
+  const activeIncidents = incidentHistory.filter(incident => !incident.resolved);
+
+  let liveEvents = activeIncidents.map((incident, index) => {
     const eventDate = new Date(incident.timestamp);
-    const isFuture = eventDate > new Date();    // Time-traveling logic to determine if this is a pre-deployment scenario (future event) or an active crisis (past event)
+    const isFuture = eventDate > new Date();    
     
     return {
-      originalIndex: index, // Keep track of the real index for the hover effect
+      originalIndex: index, 
       causeRaw: incident.cause,
       isFuture: isFuture,
-      // name: `${inFuture ? '⏳ UPCOMING' : '🚨 LIVE'}: ${incident.cause.replace('_', ' ').toUpperCase()}`,
       avgDelay: `${incident.data.estimated_duration_minutes || '--'} Mins`,
-      // trend: "NEW SPIKE",
       severity: incident.priority === 'High' ? "CRITICAL" : "MODERATE",
       isHistoryEvent: true,
       timestamp: incident.timestamp,
@@ -36,22 +33,17 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
     };
   });
 
-  // Operational Hierarchy Sorting Engine
-  // 1. Sort by Severity Weight first (CRITICAL > HIGH > MODERATE)
-  // 2. If severity is tied, LIVE crises ALWAYS trump FUTURE scheduled events
   const severityWeight = { "CRITICAL": 4, "HIGH": 3, "MODERATE": 2, "LOW": 1 };
   liveEvents.sort((a, b) => {
     if (severityWeight[b.severity] !== severityWeight[a.severity]) {
       return severityWeight[b.severity] - severityWeight[a.severity];
     }
-    // Tie-breaker: If 'a' is a future event and 'b' is live, push 'a' down the list
     if (a.isFuture !== b.isFuture) {
       return a.isFuture ? 1 : -1;
     }
     return 0;
   });
 
-  // Re-assign ranks and set dynamic names based on whether the event is live or future
   liveEvents.forEach((event, index) => { 
     event.rank = index + 1; 
     const isTop = index === 0;
@@ -65,11 +57,10 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
     }
   });
 
-  // 2. Fill the remaining empty slots (max 5) with base data
   const remainingSlots = Math.max(0, 5 - liveEvents.length);
   const paddedBase = baseJunctions.slice(0, remainingSlots).map((j, i) => ({
     ...j,
-    originalIndex: null, // Base items don't have interactive spikes
+    originalIndex: null, 
     rank: liveEvents.length + i + 1,
     isHistoryEvent: false
   }));
@@ -79,7 +70,6 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
   return (
     <div className="flex flex-col gap-6 animate-fadeIn w-full">
       
-      {/* FILTER CONTROLS BAR */}
       <div className="w-full bg-gray-900 border border-gray-800/60 rounded-xl p-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <BarChart3 size={14} className="text-red-500" />
@@ -99,16 +89,15 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         
-        {/* LEFT TWO-THIRDS PANEL: CONGESTION CHART */}
-        <div className="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4">
+        <div className="xl:col-span-2 bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between border-b border-gray-800/60 pb-3">
             <div className="flex items-center gap-2">
               <TrendingUp size={14} className="text-red-500" />
               <h3 className="text-xs font-black tracking-widest text-gray-200 uppercase">Hourly Peak Bottleneck Distribution</h3>
             </div>
-            <span className="text-[10px] text-gray-500 font-semibold uppercase">XGBoost Calibration Wave</span>
+            <span className="text-[10px] text-gray-500 font-semibold uppercase hidden sm:block">XGBoost Calibration Wave</span>
           </div>
 
           <div className="w-full bg-gray-950/40 border border-gray-800/50 rounded-xl p-4 h-64 flex flex-col justify-between relative group overflow-hidden">
@@ -125,19 +114,16 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                 <path stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round" d="M0,80 Q100,20 200,60 T400,10 T500,40" />
                 <path stroke="#eab308" strokeWidth="1.5" strokeDasharray="3,3" d="M0,90 Q120,40 240,70 T440,30 T500,50" />
                 
-                {/* DYNAMIC INTERACTIVE SPIKES */}
-                {incidentHistory.map((incident, idx) => {
+                {activeIncidents.map((incident, idx) => {
                   const eventDate = new Date(incident.timestamp);
                   const isFuture = eventDate > new Date();
                   const hourFraction = eventDate.getHours() + (eventDate.getMinutes() / 60);
                   const liveSpikeX = (hourFraction / 24) * 500;
                   
-                  // VARIABLES SECURELY DEFINED INSIDE THE MAP LOOP!
                   const isHovered = hoveredIndex === idx;
                   const textAnchor = hourFraction > 18 ? "end" : "start";
                   const textOffsetX = hourFraction > 18 ? -8 : 8;
 
-                  // Color Logic: Blue for future forecasts, Red for live crises
                   const activeColor = isFuture ? "#3b82f6" : "#ff0044";
                   const dimColor = isFuture ? "#1e3a8a" : "#ffaa00";
                   
@@ -167,15 +153,16 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
 
             <div className="flex items-center justify-between border-t border-gray-800/80 pt-2 text-[9px] font-bold tracking-wider text-gray-500 uppercase">
               <span>00:00</span>
-              <span>06:00 (Morning Peak)</span>
+              <span className="hidden sm:inline">06:00 (Morning Peak)</span>
+              <span className="sm:hidden">06:00</span>
               <span>12:00</span>
-              <span>18:00 (Evening Peak)</span>
+              <span className="hidden sm:inline">18:00 (Evening Peak)</span>
+              <span className="sm:hidden">18:00</span>
               <span>24:00</span>
             </div>
           </div>
         </div>
 
-        {/* RIGHT ONE-THIRD PANEL: CONGESTION RANKED LEADERBOARD */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center gap-2 border-b border-gray-800/60 pb-3">
             <AlertCircle size={14} className="text-red-500" />
@@ -186,7 +173,6 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
             {displayJunctions.map((junction) => {
               const isCurrentlyHovered = hoveredIndex === junction.originalIndex;
               
-              // Dynamic glowing box shadows based on Future vs Live!
               const hoverGlow = junction.isFuture 
                 ? 'bg-blue-950/40 border-blue-500/70 shadow-[0_0_20px_rgba(59,130,246,0.2)] scale-[1.02]'
                 : 'bg-red-950/40 border-red-500/70 shadow-[0_0_20px_rgba(239,68,68,0.2)] scale-[1.02]';
@@ -213,7 +199,7 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                       #{junction.rank}
                     </span>
                     <div className="flex flex-col">
-                      <span className="text-xs font-bold text-gray-200">{junction.name}</span>
+                      <span className="text-xs font-bold text-gray-200 truncate max-w-[120px] sm:max-w-[180px]">{junction.name}</span>
                       <span className={`text-[9px] font-black tracking-widest mt-0.5 ${
                         junction.severity === 'CRITICAL' ? 'text-red-500' : junction.severity === 'HIGH' ? 'text-orange-400' : 'text-yellow-500'
                       }`}>
@@ -222,7 +208,7 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                     </div>
                   </div>
 
-                  <div className="text-right flex flex-col">
+                  <div className="text-right flex flex-col shrink-0">
                     <span className={`text-xs font-black ${junction.isHistoryEvent ? (junction.isFuture ? 'text-blue-400' : 'text-red-400') : 'text-gray-400'}`}>
                       {junction.avgDelay}
                     </span>
