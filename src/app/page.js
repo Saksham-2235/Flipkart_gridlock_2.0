@@ -64,6 +64,16 @@ export default function Home() {
     localStorage.setItem('gridlock_executedDirectives', JSON.stringify(Array.from(executedDirectives)));
   }, [executedDirectives]);
 
+  // --- NEW RESOLUTION FEATURE: Mark an incident as resolved so it disappears from Trends ---
+  const markIncidentResolved = (timestamp) => {
+    setIncidentHistory(prevHistory => 
+      prevHistory.map(incident => 
+        incident.timestamp === timestamp ? { ...incident, resolved: true } : incident
+      )
+    );
+  };
+  // ------------------------------------------------------------------------------------------
+
   // Playbook Hardcoded Radius Lookup Mock Engine Pipeline
   const handlePredict = async (e) => {
     e.preventDefault();
@@ -102,7 +112,8 @@ export default function Home() {
           data: data,
           cause: eventCause,
           priority: priority,
-          timestamp: startTime  // We use exact time you selected in the form!
+          timestamp: startTime,  // We use exact time you selected in the form!
+          resolved: false // --- NEW FEATURE: Initialize as NOT resolved ---
         };
         // Add new event to the top, and keep only the latest 5
         return [newEvent, ...prevHistory].slice(0,5);
@@ -117,54 +128,62 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-gray-950 text-gray-100 flex flex-col selection:bg-red-500/30">
       
-      {/* PERSISTENT HEADER NAVIGATION BAR - Matches Premium Image Assets */}
-      <header className="w-full bg-gray-900/60 backdrop-blur-md border-b border-gray-900 px-6 py-3 flex items-center justify-between sticky top-0 z-50">
-        <div className="flex items-center gap-8">
-          {/* Logo Brand Title */}
+      {/* --- RESPONSIVE MODIFICATION: Stacked header on mobile (flex-col), row on desktop (md:flex-row) --- */}
+      <header className="w-full bg-gray-900/60 backdrop-blur-md border-b border-gray-900 px-4 md:px-6 py-3 flex flex-col md:flex-row items-center justify-between sticky top-0 z-50 gap-3 md:gap-0">
+        
+        {/* Top bar on mobile (Logo + Admin profile) */}
+        <div className="flex items-center justify-between w-full md:w-auto md:gap-8">
           <div className="flex items-center gap-2">
             <span className="text-xs bg-red-600/10 border border-red-500/20 text-red-500 px-2 py-0.5 rounded font-black tracking-widest uppercase">Ops</span>
             <h1 className="text-lg font-black tracking-wider text-gray-100 uppercase">GridLock <span className="text-red-500">2.0</span></h1>
           </div>
 
-          {/* Navigation Action Control Tabs */}
-          <nav className="flex items-center gap-1">
-            <button
-              onClick={() => setActiveTab('mission_control')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold tracking-wide uppercase transition-all ${
-                activeTab === 'mission_control' ? 'bg-gray-800 text-red-500 shadow-inner border border-gray-700/50' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/40'
-              }`}
-            >
-              <LayoutDashboard size={14} /> Mission Control
-            </button>
-            <button
-              onClick={() => setActiveTab('trends')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold tracking-wide uppercase transition-all ${
-                activeTab === 'trends' ? 'bg-gray-800 text-red-500 shadow-inner border border-gray-700/50' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/40'
-              }`}
-            >
-              <BarChart3 size={14} /> Trends
-            </button>
-            <button
-              onClick={() => setActiveTab('copilot')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold tracking-wide uppercase transition-all ${
-                activeTab === 'copilot' ? 'bg-gray-800 text-red-500 shadow-inner border border-gray-700/50' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/40'
-              }`}
-            >
-              <Bot size={14} /> ATLAS Copilot
-            </button>
-            <button
-              onClick={() => setActiveTab('diagnostics')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold tracking-wide uppercase transition-all ${
-                activeTab === 'diagnostics' ? 'bg-gray-800 text-red-500 shadow-inner border border-gray-700/50' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/40'
-              }`}
-            >
-              <Activity size={14} /> Data Quality
-            </button>
-          </nav>
+          {/* Admin profile (Shows on mobile, hidden on Desktop so it stays on the far right) */}
+          <div className="flex md:hidden items-center gap-2 border-l border-gray-800 pl-3">
+            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+            <LogOut size={16} className="text-gray-500 hover:text-red-400" />
+          </div>
         </div>
 
-        {/* Right Session Admin Profile Box */}
-        <div className="flex items-center gap-4 border-l border-gray-800 pl-4">
+        {/* --- RESPONSIVE MODIFICATION: Replaced horizontal scroll with flex-wrap so all tabs are instantly visible without swiping --- */}
+        <nav className="flex flex-wrap items-center gap-2 w-full md:w-auto pb-1 md:pb-0">
+          {/* Added 'shrink-0' to all buttons so they never squish text */}
+          <button
+            onClick={() => setActiveTab('mission_control')}
+            className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold tracking-wide uppercase transition-all ${
+              activeTab === 'mission_control' ? 'bg-gray-800 text-red-500 shadow-inner border border-gray-700/50' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/40'
+            }`}
+          >
+            <LayoutDashboard size={14} /> Mission Control
+          </button>
+          <button
+            onClick={() => setActiveTab('trends')}
+            className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold tracking-wide uppercase transition-all ${
+              activeTab === 'trends' ? 'bg-gray-800 text-red-500 shadow-inner border border-gray-700/50' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/40'
+            }`}
+          >
+            <BarChart3 size={14} /> Trends
+          </button>
+          <button
+            onClick={() => setActiveTab('copilot')}
+            className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold tracking-wide uppercase transition-all ${
+              activeTab === 'copilot' ? 'bg-gray-800 text-red-500 shadow-inner border border-gray-700/50' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/40'
+            }`}
+          >
+            <Bot size={14} /> ATLAS Copilot
+          </button>
+          <button
+            onClick={() => setActiveTab('diagnostics')}
+            className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold tracking-wide uppercase transition-all ${
+              activeTab === 'diagnostics' ? 'bg-gray-800 text-red-500 shadow-inner border border-gray-700/50' : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/40'
+            }`}
+          >
+            <Activity size={14} /> Data Quality
+          </button>
+        </nav>
+
+        {/* Right Session Admin Profile Box (Desktop Only) */}
+        <div className="hidden md:flex items-center gap-4 border-l border-gray-800 pl-4">
           <div className="flex items-center gap-2 text-right">
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
             <span className="text-xs font-bold text-gray-300">website_admin</span>
@@ -175,8 +194,8 @@ export default function Home() {
         </div>
       </header>
 
-      {/* DYNAMIC COMPONENT PANEL CONSOLE ROUTER */}
-      <div className="p-6 flex-1 flex flex-col max-w-[1600px] w-full mx-auto">
+      {/* --- RESPONSIVE MODIFICATION: p-3 on mobile, p-6 on desktop to save space --- */}
+      <div className="p-3 md:p-6 flex-1 flex flex-col max-w-[1600px] w-full mx-auto">
         {activeTab === 'mission_control' && (
           <MissionControl 
             eventCause={eventCause} setEventCause={setEventCause}
@@ -188,12 +207,8 @@ export default function Home() {
             handlePredict={handlePredict}
           />
         )}
-        {/* Pass Live ML state down to the Trends tab! */}
         {activeTab === 'trends' && (
           <AnalyticsTrends 
-            // dashboardData={dashboardData}
-            // eventCause={eventCause}
-            // priority={priority}
             incidentHistory={incidentHistory}
           />)}
         {activeTab === 'copilot' && (
@@ -203,6 +218,7 @@ export default function Home() {
             setMessages={setChatMessages}
             executedDirectives={executedDirectives}
             setExecutedDirectives={setExecutedDirectives}
+            markIncidentResolved={markIncidentResolved} // --- NEW FEATURE: Passed function down to Copilot ---
           />
         )}
         {activeTab === 'diagnostics' && <SensorMatrix />}

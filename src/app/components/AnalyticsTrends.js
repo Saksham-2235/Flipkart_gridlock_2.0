@@ -17,8 +17,12 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
     { name: "Marathahalli Bridge", avgDelay: "24 Mins", trend: "-7%", severity: "MODERATE" },
   ];
 
-  // 1. Format the events from our history array
-  let liveEvents = incidentHistory.map((incident, index) => {
+  // --- NEW FEATURE: Automatically filter out resolved incidents! ---
+  // The moment an officer clicks "Execute Directive" in the chat, it vanishes from this chart.
+  const activeIncidents = incidentHistory.filter(incident => !incident.resolved);
+
+  // 1. Format the active events from our history array
+  let liveEvents = activeIncidents.map((incident, index) => {
     const eventDate = new Date(incident.timestamp);
     const isFuture = eventDate > new Date();    // Time-traveling logic to determine if this is a pre-deployment scenario (future event) or an active crisis (past event)
     
@@ -26,9 +30,7 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
       originalIndex: index, // Keep track of the real index for the hover effect
       causeRaw: incident.cause,
       isFuture: isFuture,
-      // name: `${inFuture ? '⏳ UPCOMING' : '🚨 LIVE'}: ${incident.cause.replace('_', ' ').toUpperCase()}`,
       avgDelay: `${incident.data.estimated_duration_minutes || '--'} Mins`,
-      // trend: "NEW SPIKE",
       severity: incident.priority === 'High' ? "CRITICAL" : "MODERATE",
       isHistoryEvent: true,
       timestamp: incident.timestamp,
@@ -99,16 +101,17 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      {/* --- RESPONSIVE MODIFICATION: iPad (xl:) uses stacked layout for charts --- */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         
         {/* LEFT TWO-THIRDS PANEL: CONGESTION CHART */}
-        <div className="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4">
+        <div className="xl:col-span-2 bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between border-b border-gray-800/60 pb-3">
             <div className="flex items-center gap-2">
               <TrendingUp size={14} className="text-red-500" />
               <h3 className="text-xs font-black tracking-widest text-gray-200 uppercase">Hourly Peak Bottleneck Distribution</h3>
             </div>
-            <span className="text-[10px] text-gray-500 font-semibold uppercase">XGBoost Calibration Wave</span>
+            <span className="text-[10px] text-gray-500 font-semibold uppercase hidden sm:block">XGBoost Calibration Wave</span>
           </div>
 
           <div className="w-full bg-gray-950/40 border border-gray-800/50 rounded-xl p-4 h-64 flex flex-col justify-between relative group overflow-hidden">
@@ -126,7 +129,7 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                 <path stroke="#eab308" strokeWidth="1.5" strokeDasharray="3,3" d="M0,90 Q120,40 240,70 T440,30 T500,50" />
                 
                 {/* DYNAMIC INTERACTIVE SPIKES */}
-                {incidentHistory.map((incident, idx) => {
+                {activeIncidents.map((incident, idx) => {
                   const eventDate = new Date(incident.timestamp);
                   const isFuture = eventDate > new Date();
                   const hourFraction = eventDate.getHours() + (eventDate.getMinutes() / 60);
@@ -167,9 +170,11 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
 
             <div className="flex items-center justify-between border-t border-gray-800/80 pt-2 text-[9px] font-bold tracking-wider text-gray-500 uppercase">
               <span>00:00</span>
-              <span>06:00 (Morning Peak)</span>
+              <span className="hidden sm:inline">06:00 (Morning Peak)</span>
+              <span className="sm:hidden">06:00</span>
               <span>12:00</span>
-              <span>18:00 (Evening Peak)</span>
+              <span className="hidden sm:inline">18:00 (Evening Peak)</span>
+              <span className="sm:hidden">18:00</span>
               <span>24:00</span>
             </div>
           </div>
@@ -213,7 +218,7 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                       #{junction.rank}
                     </span>
                     <div className="flex flex-col">
-                      <span className="text-xs font-bold text-gray-200">{junction.name}</span>
+                      <span className="text-xs font-bold text-gray-200 truncate max-w-[120px] sm:max-w-[180px]">{junction.name}</span>
                       <span className={`text-[9px] font-black tracking-widest mt-0.5 ${
                         junction.severity === 'CRITICAL' ? 'text-red-500' : junction.severity === 'HIGH' ? 'text-orange-400' : 'text-yellow-500'
                       }`}>
@@ -222,7 +227,7 @@ export default function AnalyticsTrends({ incidentHistory = [] }) {
                     </div>
                   </div>
 
-                  <div className="text-right flex flex-col">
+                  <div className="text-right flex flex-col shrink-0">
                     <span className={`text-xs font-black ${junction.isHistoryEvent ? (junction.isFuture ? 'text-blue-400' : 'text-red-400') : 'text-gray-400'}`}>
                       {junction.avgDelay}
                     </span>

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 # Import our database, AI engine, and ML files
 import models
+import random
 from database import engine, get_db
 from ai_engine import get_tactical_recommendation, get_copilot_response
 from inference import predict_severity
@@ -83,6 +84,13 @@ async def predict_anomaly(payload: EventPayload, db: Session = Depends(get_db)):
     
     live_severity_score = prediction["severity_score"]
     live_duration_minutes = prediction["estimated_duration_minutes"]
+
+    # ---------------------------------------------------------
+    # SEVERITY FLOOR INTERCEPTOR (Preventing Hard Zeros)
+    # ---------------------------------------------------------
+    # Enforce a 5% baseline score for minor incidents inside the geofence 
+    if payload.priority.lower() == "low" or live_severity_score == 0.0:
+        live_severity_score = max(live_severity_score, 0.05)
     
     # Scale radius by severity
     final_radius = int(base_radius * (1 + live_severity_score))

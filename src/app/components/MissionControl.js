@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';   // For client-side interactivity and state management
+import { useState, useEffect } from 'react';   // For client-side interactivity and state management
 import { AlertTriangle, ShieldAlert, Timer, Sliders, MapPin, CalendarClock, Zap } from 'lucide-react';
 import dynamic from 'next/dynamic';
 const AnomalyMap = dynamic(() => import('./AnomalyMap'), { ssr: false });
@@ -16,13 +16,45 @@ export default function MissionControl({
   // Local state to toggle between Live Incident and Scheduled Event modes
   const [isModeScheduled, setIsModeScheduled] = useState(false);
 
+  // --- NEW FEATURE: DYNAMIC TIME BOUNDARIES ---
+  // Helper to format JavaScript dates into the 'YYYY-MM-DDThh:mm' format required by the HTML input
+  const formatForDateTimeInput = (dateObj) => {
+    const offset = dateObj.getTimezoneOffset() * 60000;
+    return (new Date(dateObj - offset)).toISOString().slice(0, 16);
+  };
+
+  const now = new Date();
+
+  // 1. Live Incident Boundaries (Past 7 days up to right NOW)
+  const liveMax = formatForDateTimeInput(now);
+  const liveMinDate = new Date(now);
+  liveMinDate.setDate(now.getDate() - 7); 
+  const liveMin = formatForDateTimeInput(liveMinDate);
+
+  // 2. Scheduled Event Boundaries (Right NOW up to 2 years in the future)
+  const scheduledMin = formatForDateTimeInput(now);
+  const scheduledMaxDate = new Date(now);
+  scheduledMaxDate.setFullYear(now.getFullYear() + 2); 
+  const scheduledMax = formatForDateTimeInput(scheduledMaxDate);
+  // ---------------------------------------------
+
+  // --- NEW FEATURE: SMART TOGGLE HANDLER ---
+  // When switching modes, we reset the time to "Now" so the user doesn't get 
+  // trapped by an old date that violates the new mode's min/max rules.
+  const handleModeToggle = (toScheduled) => {
+    setIsModeScheduled(toScheduled);
+    setEventCause(toScheduled ? 'public_event' : 'vehicle_breakdown');
+    setStartTime(formatForDateTimeInput(new Date())); // Resets to exactly right now
+  };
+  // ---------------------------------------------
+
   return (
     <div className="flex flex-col gap-6 animate-fadeIn w-full">
       
       {/* 📊 TOP ROW: HIGH-FIDELITY KPI METRICS CARDS WITH INLINE MINI SPARKLINES */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {/* Card 1: Severity Index Status */}
-        <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-5 relative overflow-hidden flex items-center justify-between">
+        <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-4 md:p-5 relative overflow-hidden flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Severity Assessment</span>
             <span className={`text-3xl font-black mt-1 ${priority === 'High' ? 'text-red-500' : 'text-emerald-500'}`}>
@@ -32,14 +64,13 @@ export default function MissionControl({
             </span>
             <span className="text-gray-500 text-[10px] mt-0.5 font-medium">Model Confidence Engine Log</span>
           </div>
-          {/* Mini Inline CSS Sparkline SVG to replicate Image Asset */}
-          <svg className="w-20 h-10 stroke-current text-red-500/30 fill-none" viewBox="0 0 100 40">
+          <svg className="w-16 md:w-20 h-10 stroke-current text-red-500/30 fill-none" viewBox="0 0 100 40">
             <path strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M0,25 L15,20 L30,30 L45,10 L60,28 L75,15 L90,35 L100,5" />
           </svg>
         </div>
 
         {/* Card 2: Estimated Clearance Duration */}
-        <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-5 relative overflow-hidden flex items-center justify-between">
+        <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-4 md:p-5 relative overflow-hidden flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Estimated Clearance Time</span>
             <span className="text-3xl font-black mt-1 text-yellow-500">
@@ -47,13 +78,13 @@ export default function MissionControl({
             </span>
             <span className="text-gray-500 text-[10px] mt-0.5 font-medium">XGBoost Statistical Target</span>
           </div>
-          <svg className="w-20 h-10 stroke-current text-yellow-500/20 fill-none" viewBox="0 0 100 40">
+          <svg className="w-16 md:w-20 h-10 stroke-current text-yellow-500/20 fill-none" viewBox="0 0 100 40">
             <path strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M0,30 L20,15 L40,25 L60,5 L80,22 L100,12" />
           </svg>
         </div>
 
         {/* Card 3: Model Blast Impact Radius */}
-        <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-5 relative overflow-hidden flex items-center justify-between">
+        <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-4 md:p-5 relative overflow-hidden flex items-center justify-between md:col-span-2 xl:col-span-1">
           <div className="flex flex-col">
             <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Predicted Impact Radius</span>
             <span className="text-3xl font-black mt-1 text-blue-400">
@@ -61,30 +92,29 @@ export default function MissionControl({
             </span>
             <span className="text-gray-500 text-[10px] mt-0.5 font-medium">Playbook Metric Matrix</span>
           </div>
-          <svg className="w-20 h-10 stroke-current text-blue-500/20 fill-none" viewBox="0 0 100 40">
+          <svg className="w-16 md:w-20 h-10 stroke-current text-blue-500/20 fill-none" viewBox="0 0 100 40">
             <path strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M0,10 L25,32 L50,15 L75,25 L100,5" />
           </svg>
         </div>
       </div>
 
       {/* 🎛️ MAIN SPLIT WORKSPACE INTERFACE */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         
         {/* LEFT COLUMN PANEL: INCIDENT CONTROL PANEL INPUT LOG */}
-        <section className="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4 relative">
+        <section className="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-5 flex flex-col gap-4 relative">
           
-          {/* 🛠️ RECTIFIED: Wrapped header and toggle in a flex-col to keep it neat */}
           <div className="flex flex-col gap-4 border-b border-gray-800/60 pb-4">
             <div className="flex items-center gap-2">
               <Sliders size={14} className="text-red-500" />
               <h2 className="text-xs font-black tracking-widest text-gray-200 uppercase">Log Anomaly Data</h2>
             </div>
 
-            {/* 🛠️ NEW: The Unplanned vs Planned PS Requirements Toggle */}
             <div className="flex bg-gray-950 border border-gray-800 rounded-lg p-1">
               <button 
                 type="button"
-                onClick={() => { setIsModeScheduled(false); setEventCause('vehicle_breakdown'); }}
+                // --- NEW FEATURE: Switched to smart toggle handler ---
+                onClick={() => handleModeToggle(false)}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-[10px] font-black tracking-widest uppercase transition-all ${
                   !isModeScheduled ? 'bg-red-500/10 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-300'
                 }`}
@@ -93,7 +123,8 @@ export default function MissionControl({
               </button>
               <button 
                 type="button"
-                onClick={() => { setIsModeScheduled(true); setEventCause('public_event'); }}
+                // --- NEW FEATURE: Switched to smart toggle handler ---
+                onClick={() => handleModeToggle(true)}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-[10px] font-black tracking-widest uppercase transition-all ${
                   isModeScheduled ? 'bg-blue-500/10 text-blue-400 shadow-sm' : 'text-gray-500 hover:text-gray-300'
                 }`}
@@ -105,7 +136,6 @@ export default function MissionControl({
 
           <form onSubmit={handlePredict} className="flex flex-col gap-4 mt-1">
             
-            {/* 🛠️ RECTIFIED: Dynamic Dropdown based on Toggle State */}
             <div>
               <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
                 {isModeScheduled ? 'Planned Event Type' : 'Event Cause Type'}
@@ -124,7 +154,6 @@ export default function MissionControl({
                   </>
                 ) : (
                   <>
-                    {/* These match the RADIUS_MAP already in your main.py! */}
                     <option value="public_event">Public Event / Rally</option>
                     <option value="construction">Construction / Roadworks</option>
                   </>
@@ -134,10 +163,10 @@ export default function MissionControl({
 
             <div>
               <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Priority Classification</label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button" onClick={() => setPriority('Low')}
-                  className={`py-1.5 rounded-lg text-xs font-bold tracking-wide border uppercase transition-all ${
+                  className={`py-2 sm:py-1.5 rounded-lg text-xs font-bold tracking-wide border uppercase transition-all ${
                     priority === 'Low' ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400' : 'bg-gray-950 border-gray-800 text-gray-400'
                   }`}
                 >
@@ -145,7 +174,7 @@ export default function MissionControl({
                 </button>
                 <button
                   type="button" onClick={() => setPriority('High')}
-                  className={`py-1.5 rounded-lg text-xs font-bold tracking-wide border uppercase transition-all ${
+                  className={`py-2 sm:py-1.5 rounded-lg text-xs font-bold tracking-wide border uppercase transition-all ${
                     priority === 'High' ? 'bg-red-500/10 border-red-500 text-red-400' : 'bg-gray-950 border-gray-800 text-gray-400'
                   }`}
                 >
@@ -154,7 +183,7 @@ export default function MissionControl({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
                   <MapPin size={10} /> Latitude
@@ -175,13 +204,20 @@ export default function MissionControl({
               </div>
             </div>
 
-            {/* 🛠️ RECTIFIED: Dynamic Label for Date/Time */}
             <div>
               <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
                 <Timer size={10} /> {isModeScheduled ? 'Scheduled Start Time' : 'Incident Start Time'}
               </label>
               <input 
-                type="datetime-local" required value={startTime} onChange={(e) => setStartTime(e.target.value)}
+                type="datetime-local" 
+                required 
+                value={startTime} 
+                onChange={(e) => setStartTime(e.target.value)}
+                min={isModeScheduled ? scheduledMin : liveMin}
+                max={isModeScheduled ? scheduledMax : liveMax}
+                // --- NEW FIX: Tells React to ignore the 1-minute server/client clock difference ---
+                suppressHydrationWarning={true}
+                // ---------------------------------------------------------------------------------
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs font-medium text-gray-200 focus:outline-none focus:border-red-500 transition-colors"
               />
             </div>
@@ -189,7 +225,7 @@ export default function MissionControl({
             <button 
               type="submit" 
               disabled={isLoading}
-              className={`w-full font-bold py-2.5 px-4 rounded-lg text-xs uppercase tracking-widest transition-all ${
+              className={`w-full font-bold py-3 md:py-2.5 px-4 rounded-lg text-xs uppercase tracking-widest transition-all ${
                 isLoading 
                   ? 'bg-gray-800 border border-gray-700 text-gray-500 cursor-not-allowed' 
                   : 'bg-red-600 hover:bg-red-700 active:scale-[0.99] border border-red-500/20 text-white shadow-lg shadow-red-600/10'
@@ -203,34 +239,30 @@ export default function MissionControl({
         </section>
 
         {/* RIGHT COLUMNS: GEOSPATIAL MAP CANVAS CONTAINER & DEPLOYMENT FEED */}
-        <section className="lg:col-span-2 flex flex-col gap-6 relative w-full">
+        <section className="xl:col-span-2 flex flex-col gap-6 relative w-full">
           
-          {/* Transparent Glassmorphism Overlay Loading Curtain */}
           {isLoading && (
             <div className="absolute inset-0 bg-gray-950/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-3 rounded-xl border border-red-500/20">
               <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-xs font-bold tracking-widest text-red-400 uppercase animate-pulse">AI Engine Calculating Blast Radius...</p>
+              <p className="text-xs font-bold tracking-widest text-red-400 uppercase animate-pulse text-center px-4">AI Engine Calculating Blast Radius...</p>
             </div>
           )}
 
-          {/* Live Map Layer Integration */}
-          <div className="bg-gray-900 border border-gray-800 rounded-xl h-72 overflow-hidden relative">
+          <div className="bg-gray-900 border border-gray-800 rounded-xl h-64 md:h-72 lg:h-96 overflow-hidden relative">
             <AnomalyMap 
               predictionData={dashboardData}
               currentLat={parseFloat(latitude)} 
               currentLng={longitude} 
-              // radius={dashboardData?.impact_radius_meters || 0} 
             />
           </div>
 
-          {/* Gemini Deployment Recommendation Display Card Panel */}
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-3">
-            <div className="flex items-center justify-between border-b border-gray-800/60 pb-2">
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-5 flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-800/60 pb-2 gap-2 sm:gap-0">
               <div className="flex items-center gap-2">
-                <ShieldAlert size={14} className="text-red-500" />
-                <h3 className="text-xs font-black tracking-widest text-gray-200 uppercase">AI Tactical Deployment Recommendations</h3>
+                <ShieldAlert size={14} className="text-red-500 shrink-0" />
+                <h3 className="text-xs font-black tracking-widest text-gray-200 uppercase truncate">AI Tactical Deployment</h3>
               </div>
-              <span className={`text-[9px] font-black tracking-widest px-2 py-0.5 rounded uppercase border ${
+              <span className={`text-[9px] font-black tracking-widest px-2 py-0.5 rounded uppercase border w-fit ${
                 dashboardData ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-gray-950 border-gray-800 text-gray-500'
               }`}>
                 {dashboardData ? 'Pipeline Ready' : 'Awaiting Telemetry'}
@@ -240,8 +272,8 @@ export default function MissionControl({
             <div className="bg-gray-950/40 border border-gray-800/60 rounded-xl p-4 text-xs leading-relaxed text-gray-300 min-h-[90px] font-medium">
               {dashboardData?.ai_recommendation || (
                 <div className="flex items-center gap-2 text-gray-500 italic">
-                  <AlertTriangle size={12} className="text-gray-600" />
-                  Awaiting real-time structural anomaly telemetry configuration inputs...
+                  <AlertTriangle size={12} className="text-gray-600 shrink-0" />
+                  Awaiting real-time structural anomaly telemetry...
                 </div>
               )}
             </div>
