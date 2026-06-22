@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';   // For client-side interactivity and state management
+import { useState, useEffect } from 'react';
 import { AlertTriangle, ShieldAlert, Timer, Sliders, MapPin, CalendarClock, Zap } from 'lucide-react';
 import dynamic from 'next/dynamic';
 const AnomalyMap = dynamic(() => import('./AnomalyMap'), { ssr: false });
@@ -21,44 +21,33 @@ export default function MissionControl({
     return (new Date(dateObj - offset)).toISOString().slice(0, 16);
   };
 
-  // --- NEW BULLETPROOF FIX: Track if the component has mounted on the client ---
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
     setIsMounted(true);
   }, []);
-  // ----------------------------------------------------------------------------
 
   const now = new Date();
 
-  // 1. Live Incident Boundaries (Past 7 days up to right NOW)
   const liveMax = formatForDateTimeInput(now);
   const liveMinDate = new Date(now);
   liveMinDate.setDate(now.getDate() - 7); 
   const liveMin = formatForDateTimeInput(liveMinDate);
 
-  // 2. Scheduled Event Boundaries (Right NOW up to 2 years in the future)
   const scheduledMin = formatForDateTimeInput(now);
   const scheduledMaxDate = new Date(now);
   scheduledMaxDate.setFullYear(now.getFullYear() + 2); 
   const scheduledMax = formatForDateTimeInput(scheduledMaxDate);
-  // ---------------------------------------------
 
-  // --- NEW FEATURE: SMART TOGGLE HANDLER ---
-  // When switching modes, we reset the time to "Now" so the user doesn't get 
-  // trapped by an old date that violates the new mode's min/max rules.
   const handleModeToggle = (toScheduled) => {
     setIsModeScheduled(toScheduled);
     setEventCause(toScheduled ? 'public_event' : 'vehicle_breakdown');
-    setStartTime(formatForDateTimeInput(new Date())); // Resets to exactly right now
+    setStartTime(formatForDateTimeInput(new Date()));
   };
-  // ---------------------------------------------
 
   return (
     <div className="flex flex-col gap-6 animate-fadeIn w-full">
       
-      {/* 📊 TOP ROW: HIGH-FIDELITY KPI METRICS CARDS WITH INLINE MINI SPARKLINES */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {/* Card 1: Severity Index Status */}
         <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-4 md:p-5 relative overflow-hidden flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Severity Assessment</span>
@@ -74,7 +63,6 @@ export default function MissionControl({
           </svg>
         </div>
 
-        {/* Card 2: Estimated Clearance Duration */}
         <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-4 md:p-5 relative overflow-hidden flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Estimated Clearance Time</span>
@@ -88,7 +76,6 @@ export default function MissionControl({
           </svg>
         </div>
 
-        {/* Card 3: Model Blast Impact Radius */}
         <div className="bg-gray-900 border border-gray-800/60 rounded-xl p-4 md:p-5 relative overflow-hidden flex items-center justify-between md:col-span-2 xl:col-span-1">
           <div className="flex flex-col">
             <span className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Predicted Impact Radius</span>
@@ -103,10 +90,8 @@ export default function MissionControl({
         </div>
       </div>
 
-      {/* 🎛️ MAIN SPLIT WORKSPACE INTERFACE */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         
-        {/* LEFT COLUMN PANEL: INCIDENT CONTROL PANEL INPUT LOG */}
         <section className="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-5 flex flex-col gap-4 relative">
           
           <div className="flex flex-col gap-4 border-b border-gray-800/60 pb-4">
@@ -118,7 +103,6 @@ export default function MissionControl({
             <div className="flex bg-gray-950 border border-gray-800 rounded-lg p-1">
               <button 
                 type="button"
-                // --- NEW FEATURE: Switched to smart toggle handler ---
                 onClick={() => handleModeToggle(false)}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-[10px] font-black tracking-widest uppercase transition-all ${
                   !isModeScheduled ? 'bg-red-500/10 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-300'
@@ -128,7 +112,6 @@ export default function MissionControl({
               </button>
               <button 
                 type="button"
-                // --- NEW FEATURE: Switched to smart toggle handler ---
                 onClick={() => handleModeToggle(true)}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-[10px] font-black tracking-widest uppercase transition-all ${
                   isModeScheduled ? 'bg-blue-500/10 text-blue-400 shadow-sm' : 'text-gray-500 hover:text-gray-300'
@@ -218,7 +201,6 @@ export default function MissionControl({
                 required 
                 value={startTime} 
                 onChange={(e) => setStartTime(e.target.value)}
-               // --- Only apply the time limits AFTER the browser takes over ---
                 min={isMounted ? (isModeScheduled ? scheduledMin : liveMin) : ""}
                 max={isMounted ? (isModeScheduled ? scheduledMax : liveMax) : ""}
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs font-medium text-gray-200 focus:outline-none focus:border-red-500 transition-colors"
@@ -241,7 +223,6 @@ export default function MissionControl({
           {error && <div className="p-3 bg-red-950/40 border border-red-900/60 rounded-lg text-[11px] text-red-400 font-medium mt-2">{error}</div>}
         </section>
 
-        {/* RIGHT COLUMNS: GEOSPATIAL MAP CANVAS CONTAINER & DEPLOYMENT FEED */}
         <section className="xl:col-span-2 flex flex-col gap-6 relative w-full">
           
           {isLoading && (

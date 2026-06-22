@@ -35,12 +35,9 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
         text: "GridLock 2.0 Gemini Tactical Copilot online. Terminal refreshed. Telemetry pipeline handshakes confirmed. Awaiting new inputs.",
       }
     ]);
-    // We intentionally DO NOT clear executedDirectives here, so units remain dispatched in the system memory!
   };
-  // ----------------------------------------------
 
   const handleExecute = (messageId) => {
-    // 1. Mark the message visually as dispatched
     setExecutedDirectives(prev => new Set(prev).add(messageId));
 
     // 2. Mark the currently selected active incident as RESOLVED
@@ -63,19 +60,15 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
 
     const userText = inputMessage;
     
-    // --- NEW FEATURE: Determine the exact name of the incident to stamp it on the UI ---
     let activeIncidentName = 'GENERAL COMM';
     if (activeThreats.length > 0 && activeThreats[selectedContextIndex]) {
       activeIncidentName = activeThreats[selectedContextIndex].cause.replace('_', ' ').toUpperCase();
     }
-    // -----------------------------------------------------------------------------------
 
-    // --- NEW FEATURE: We now save the contextTag into the message object! ---
     setMessages(prev => [...prev, { id: Date.now(), role: 'user', text: userText, contextTag: activeIncidentName }]);
     setInputMessage('');
     setIsTyping(true);
 
-    // Build the secret context string from the selected incident to send to Gemini
     let contextStr = "No active incident selected. The city grid is currently clear.";
     
     // --- NEW FEATURE: Read context from the sorted activeThreats array ---
@@ -96,7 +89,7 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           message: userText,
-          context: contextStr // Sending the live data context to the AI!
+          context: contextStr 
         }),
       });
 
@@ -106,11 +99,9 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
 
       const data = await response.json();
       
-      // Append the real AI response to the chat
       setMessages(prev => [...prev, { id: Date.now(), role: 'assistant', text: data.reply }]);
       
     } catch (error) {
-      // Fallback UI if the backend is down
       setMessages(prev => [...prev, { 
         id: Date.now(), 
         role: 'assistant', 
@@ -124,17 +115,14 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
   return (
     <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-xl h-[calc(100vh-140px)] animate-fadeIn w-full overflow-hidden">
       
-      {/* TERMINAL HEADER HEADER CONTROL */}
       <div className="bg-gray-950/60 border-b border-gray-800 px-5 py-3 flex flex-col gap-3">
         
-        {/* Top Row: Title */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Bot size={14} className="text-red-500" />
             <h2 className="text-xs font-black tracking-widest text-gray-200 uppercase">ATLAS Gemini Tactical Copilot</h2>
           </div>
           
-          {/* --- NEW FEATURE: Added the Wipe Terminal button right next to the Sparkles badge --- */}
           <div className="flex items-center gap-2">
             <button 
               onClick={handleClearTerminal}
@@ -147,7 +135,6 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
               <Sparkles size={10} className="animate-pulse" /> LLM Reasoning Layer
             </div>
           </div>
-          {/* ----------------------------------------------------------------------------------- */}
         </div>
 
         {/* Bottom Row: ACTIVE THREAT CONTEXT SELECTOR */}
@@ -179,7 +166,6 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
         )}
       </div> 
 
-      {/* CHAT MESSAGES PANEL VIEWBOX */}
       <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4 bg-gray-950/20 custom-scrollbar">
         {messages.map((msg) => (
           <div 
@@ -197,24 +183,20 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
             )}
             <div className="flex flex-col gap-1 w-full">
               
-              {/* --- NEW FEATURE: Injecting the Reference Tag into the Chat Bubble Header --- */}
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[9px] font-black tracking-wider text-gray-500 uppercase">
                   {msg.role === 'user' ? 'Operator Terminal' : 'ATLAS AI Node'}
                 </span>
                 
-                {/* Only display the tag on User prompts to keep the UI clean */}
                 {msg.role === 'user' && msg.contextTag && (
                   <span className="bg-gray-950 border border-gray-700/80 px-1.5 py-0.5 rounded text-[8px] font-black tracking-widest text-gray-400 uppercase shadow-inner">
                     REF: {msg.contextTag}
                   </span>
                 )}
               </div>
-              {/* -------------------------------------------------------------------------- */}
 
               <p className="whitespace-pre-wrap">{msg.text}</p>
 
-              {/* THE EXECUTE DIRECTIVE BUTTON */}
               {msg.role === 'assistant' && msg.id !== 1 && (
                 <div className="mt-2 flex justify-end">
                   {!executedDirectives.has(msg.id) ? (
@@ -244,7 +226,6 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
         <div ref={chatEndRef} />
       </div>
 
-      {/* FIXED FOOTER INPUT CONSOLE CONTROLLER */}
       <div className="bg-gray-950/60 border-t border-gray-800 p-4">
         <form onSubmit={handleSendMessage} className="relative flex items-center bg-gray-950 border border-gray-800 rounded-xl focus-within:border-red-500 transition-colors px-3 py-2.5">
           <input
