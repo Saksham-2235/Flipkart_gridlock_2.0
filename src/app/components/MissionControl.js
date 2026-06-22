@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 const AnomalyMap = dynamic(() => import('./AnomalyMap'), { ssr: false });
 
 export default function MissionControl({
+  isModeScheduled, setIsModeScheduled, // --- Accepted as props from page.js ---
   eventCause, setEventCause,
   priority, setPriority,
   latitude, setLatitude,
@@ -12,9 +13,6 @@ export default function MissionControl({
   startTime, setStartTime,
   isLoading, dashboardData, error, handlePredict
 }) {
-
-  // Local state to toggle between Live Incident and Scheduled Event modes
-  const [isModeScheduled, setIsModeScheduled] = useState(false);
 
   // --- NEW FEATURE: DYNAMIC TIME BOUNDARIES ---
   // Helper to format JavaScript dates into the 'YYYY-MM-DDThh:mm' format required by the HTML input

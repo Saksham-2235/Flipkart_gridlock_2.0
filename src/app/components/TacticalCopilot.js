@@ -6,23 +6,26 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [selectedContextIndex, setSelectedContextIndex] = useState(0);
+
+  // --- DYNAMIC SORTING & RENUMBERING ---
+  // We create a fresh, derived list of ONLY active threats, sorted mathematically by Severity %
+  // This guarantees #1 is always the most severe crisis the city is facing.
+  const activeThreats = [...incidentHistory]
+    .filter(inc => !inc.resolved)
+    .sort((a, b) => (b.data?.severity_score || 0) - (a.data?.severity_score || 0));
+  // --------------------------------------------------
   
-  // --- NEW FEATURE: Auto-Switch Context on Resolution ---
-  // If the officer resolves the incident they are currently focused on, we automatically 
-  // shift their focus to the next available active incident so the AI doesn't get stuck.
+  // --- Auto-Switch Context on Resolution ---
+  // If the officer resolves the incident they are currently focused on, we automatically shift their focus to the next available active incident so the AI doesn't get stuck.
   useEffect(() => {
-    const currentlySelected = incidentHistory[selectedContextIndex];
-    if (currentlySelected && currentlySelected.resolved) {
-      // Find the index of the first incident that is STILL active
-      const nextActiveIndex = incidentHistory.findIndex(inc => !inc.resolved);
-      if (nextActiveIndex !== -1) {
-        setSelectedContextIndex(nextActiveIndex);
-      }
+    // If the currently selected index goes out of bounds (e.g., we resolved the last item in the array), snap back to 0
+    if (selectedContextIndex >= activeThreats.length && activeThreats.length > 0) {
+      setSelectedContextIndex(0);
     }
-  }, [incidentHistory, selectedContextIndex]);
+  }, [activeThreats.length, selectedContextIndex]);
   // -----------------------------------------------------
 
-  // --- NEW FEATURE: The Terminal Wipe Function ---
+  // --- The Terminal Wipe Function ---
   // This instantly clears the screen back to a clean boot state for your video recording
   const handleClearTerminal = () => {
     setMessages([
@@ -41,9 +44,10 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
     setExecutedDirectives(prev => new Set(prev).add(messageId));
 
     // 2. Mark the currently selected active incident as RESOLVED
-    // This tells both the Trends dashboard AND the Copilot Context Bar to clear it
-    if (incidentHistory.length > 0 && incidentHistory[selectedContextIndex]) {
-      markIncidentResolved(incidentHistory[selectedContextIndex].timestamp);
+    // We must pass the timestamp from the sorted activeThreats array!
+    if (activeThreats.length > 0 && activeThreats[selectedContextIndex]) {
+      markIncidentResolved(activeThreats[selectedContextIndex].timestamp);
+      setSelectedContextIndex(0); // Instantly snap focus to the next most critical threat
     }
   };
 
@@ -61,8 +65,8 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
     
     // --- NEW FEATURE: Determine the exact name of the incident to stamp it on the UI ---
     let activeIncidentName = 'GENERAL COMM';
-    if (incidentHistory.length > 0 && incidentHistory[selectedContextIndex] && !incidentHistory[selectedContextIndex].resolved) {
-      activeIncidentName = incidentHistory[selectedContextIndex].cause.replace('_', ' ').toUpperCase();
+    if (activeThreats.length > 0 && activeThreats[selectedContextIndex]) {
+      activeIncidentName = activeThreats[selectedContextIndex].cause.replace('_', ' ').toUpperCase();
     }
     // -----------------------------------------------------------------------------------
 
@@ -74,14 +78,15 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
     // Build the secret context string from the selected incident to send to Gemini
     let contextStr = "No active incident selected. The city grid is currently clear.";
     
-    // --- NEW FEATURE: Only send context to Gemini if the incident actually exists AND is NOT resolved ---
-    if (incidentHistory.length > 0 && incidentHistory[selectedContextIndex] && !incidentHistory[selectedContextIndex].resolved) {
-      const activeIncident = incidentHistory[selectedContextIndex];
+    // --- NEW FEATURE: Read context from the sorted activeThreats array ---
+    if (activeThreats.length > 0 && activeThreats[selectedContextIndex]) {
+      const activeIncident = activeThreats[selectedContextIndex];
       contextStr = `
         Target Incident: ${activeIncident.cause}
         Priority Level: ${activeIncident.priority}
-        Impact Radius: ${activeIncident.data.impact_radius_meters} meters
-        Estimated Delay: ${activeIncident.data.estimated_duration_minutes} minutes
+        Severity Score: ${activeIncident.data?.severity_score}
+        Impact Radius: ${activeIncident.data?.impact_radius_meters} meters
+        Estimated Delay: ${activeIncident.data?.estimated_duration_minutes} minutes
       `;
     }
   
@@ -146,17 +151,18 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
         </div>
 
         {/* Bottom Row: ACTIVE THREAT CONTEXT SELECTOR */}
-        {incidentHistory.some(incident => !incident.resolved) && (
+        {/* We map over activeThreats instead of incidentHistory. It is pre-sorted and pre-filtered! */}
+        {activeThreats.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 pb-1">
             <span className="text-[10px] font-bold text-gray-500 uppercase shrink-0 flex items-center gap-1">
               <Target size={10} /> Lock Context:
             </span>
-            {incidentHistory.map((incident, idx) => {
-              if (incident.resolved) return null;
+            {activeThreats.map((incident, idx) => {
               const isSelected = selectedContextIndex === idx;
               return (
                 <button
-                  key={idx}
+                  // Using timestamp as a unique key prevents React rendering bugs when items shuffle order
+                  key={incident.timestamp} 
                   onClick={() => setSelectedContextIndex(idx)}
                   className={`shrink-0 px-3 py-1 rounded text-[10px] font-black tracking-wider uppercase transition-all ${
                     isSelected 
@@ -164,6 +170,7 @@ export default function TacticalCopilot({ incidentHistory = [], messages, setMes
                     : 'bg-gray-900 border border-gray-700 text-gray-500 hover:text-gray-300 hover:border-gray-500'
                   }`}
                 >
+                  {/* The idx is perfectly sequential now (#1, #2, #3), regardless of original history position! */}
                   #{idx + 1} {incident.cause.replace('_', ' ')}
                 </button>
               )

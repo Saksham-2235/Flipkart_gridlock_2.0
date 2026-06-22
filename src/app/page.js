@@ -13,6 +13,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState('mission_control');
 
   // Unified Global Input Form States
+  const [isModeScheduled, setIsModeScheduled] = useState(false); // --- Lifted from MissionControl ---
   const [eventCause, setEventCause] = useState('vehicle_breakdown');
   const [priority, setPriority] = useState('Low');
   const [latitude, setLatitude] = useState(12.9716); // Default Bengaluru Coordinates
@@ -106,18 +107,25 @@ export default function Home() {
       // 3. Populate your metrics summary cards and map parameters with actual model telemetry!
       setDashboardData(data);
 
-      // Push the latest incident into our running history log!
-      setIncidentHistory(prevHistory => {
-        const newEvent = {
-          data: data,
-          cause: eventCause,
-          priority: priority,
-          timestamp: startTime,  // We use exact time you selected in the form!
-          resolved: false // --- NEW FEATURE: Initialize as NOT resolved ---
-        };
-        // Add new event to the top, and keep only the latest 5
-        return [newEvent, ...prevHistory].slice(0,5);
-      });
+      // --- NEW FIX: THE OOD BOUNCER ---
+      // Only add to the global history if it is a REAL threat (Severity > 0).
+      // This prevents Out-of-Distribution events from polluting Trends & Copilot.
+      if (data.severity_score > 0) {
+        // Push the latest incident into our running history log!
+        setIncidentHistory(prevHistory => {
+          const newEvent = {
+            data: data,
+            cause: eventCause,
+            priority: priority,
+            timestamp: startTime,  // We use exact time you selected in the form!
+            resolved: false // --- NEW FEATURE: Initialize as NOT resolved ---
+          };
+          // Add new event to the top, and keep only the latest 5
+          return [newEvent, ...prevHistory].slice(0,5);
+        });
+      }
+      // --------------------------------
+
     } catch (err) {
       setError("Pipeline Connection Error: " + err.message);
     } finally {
@@ -198,6 +206,7 @@ export default function Home() {
       <div className="p-3 md:p-6 flex-1 flex flex-col max-w-[1600px] w-full mx-auto">
         {activeTab === 'mission_control' && (
           <MissionControl 
+            isModeScheduled={isModeScheduled} setIsModeScheduled={setIsModeScheduled} // --- NEW FIX ---
             eventCause={eventCause} setEventCause={setEventCause}
             priority={priority} setPriority={setPriority}
             latitude={latitude} setLatitude={setLatitude}
