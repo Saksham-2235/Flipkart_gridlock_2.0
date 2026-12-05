@@ -11,8 +11,6 @@
 | :--- | :--- |
 | **Candidate Name** | Saksham Sinha |
 | **College Roll Number** | 23EC39019 |
-| **Email** | *[Insert Application Email]* |
-| **Repository Visibility** | Private / Restricted (Due to competition/team submission rules; comprehensive technical breakdown & live deployment provided below) |
 | **Project Title** | **GridLock 2.0: AI-Powered Urban Traffic Intelligence & Congestion Forecasting Platform** |
 | **Project Category** | Hackathon / Competition (Flipkart GridLock Challenge 2.0) |
 | **Timeline & Duration** | June 2026 (Intensive multi-week sprint, ~35–40 hours/week) |
@@ -28,8 +26,7 @@ Urban logistics and last-mile delivery fleets face severe bottlenecks caused by 
 
 ## 👥 Team Structure & Individual Contribution
 
-- **Team Size:** 4 members
-- **Personal Code Contribution:** ~40% (Full-Stack Architecture, Backend API Orchestration, Geospatial ML Feature Engineering & Deployment)
+- **Contribution:** ~40% (Full-Stack Architecture, Backend API Orchestration, Geospatial ML Feature Engineering & Deployment)
 - **Role & Ownership:**
   - **System Architect & Backend Lead:** Designed the REST API contract, implemented the FastAPI backend (`backend/main.py`), orchestrated PostgreSQL 15 database persistence, and configured multi-container Docker Compose deployment.
   - **ML & Spatial Feature Engineering:** Built the spatial demand/congestion forecasting pipeline using `pygeohash` spatial indexing and 5-fold cross-validated gradient boosted ensembles (`LightGBM`, `CatBoost`, `XGBoost`).
@@ -108,9 +105,8 @@ Urban logistics and last-mile delivery fleets face severe bottlenecks caused by 
 ## 📎 Verification & Proof of Work
 
 - **Live Deployed Demo:** [https://grid-lock2-0.vercel.app](https://grid-lock2-0.vercel.app/?_vercel_share=6Xxg2rltzUwNgCLBWHIpEOOp9bXqwq0c)
-- **Private Repository Access:** Available upon reviewer GitHub handle request (`Saksham-2235/Flipkart_gridlock_2.0`)
 - **Code Excerpt / Architecture Walkthrough:** Available on request (covers `backend/main.py`, `backend/inference.py`, and `docker-compose.yml`)
 
 ---
 
-*Submitted by **Saksham Sinha** (Roll No: `23EC39019`) — December 5, 2026*
+*Submitted by **Saksham Sinha** (Roll No: `23EC39019`)*
